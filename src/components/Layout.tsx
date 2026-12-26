@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, LogOut, Menu, X } from 'lucide-react';
+import { ChevronDown, Globe, LogOut, Menu, X } from 'lucide-react';
 import type { AuthUser } from '../lib/api';
+import { LANGUAGE_OPTIONS, useI18n, type Language } from '../lib/i18n';
 
 interface LayoutProps {
   currentPath: string;
@@ -10,17 +11,18 @@ interface LayoutProps {
   children: ReactNode;
 }
 
-const NAV_LINKS = [
-  { label: 'Home', path: '/' },
-  { label: 'Check Eligibility', path: '/check' },
-  { label: 'Browse Schemes', path: '/schemes' },
-  { label: 'How It Works', path: '/how-it-works' },
-] as const;
-
 export function Layout({ currentPath, user, onLogout, onNavigate, children }: LayoutProps) {
+  const { lang, setLang, t } = useI18n();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+
+  const navLinks = [
+    { label: t('navHome'), path: '/' },
+    { label: t('navCheck'), path: '/check' },
+    { label: t('navBrowse'), path: '/schemes' },
+    { label: t('navHowItWorks'), path: '/how-it-works' },
+  ] as const;
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -37,13 +39,13 @@ export function Layout({ currentPath, user, onLogout, onNavigate, children }: La
     return currentPath === linkPath || currentPath.startsWith(`${linkPath}/`);
   };
 
-  const firstName = user?.fullName.split(' ')[0] || 'Account';
+  const firstName = user?.fullName.split(' ')[0] || t('navAccount');
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F9F8] text-[#0F172A]">
       <header className="sticky top-0 z-40 bg-[#FFFFFF]/95 backdrop-blur-sm border-b border-[#E2E8E4]">
         <div className="mx-auto max-w-6xl px-5 sm:px-8">
-          <div className="flex h-16 items-center justify-between gap-8">
+          <div className="flex h-16 items-center justify-between gap-6">
             <a
               href="#/"
               onClick={(e) => {
@@ -58,9 +60,9 @@ export function Layout({ currentPath, user, onLogout, onNavigate, children }: La
 
             <nav
               aria-label="Primary navigation"
-              className="hidden md:flex items-center gap-7 text-sm"
+              className="hidden md:flex items-center gap-6 text-sm"
             >
-              {NAV_LINKS.map((link) => {
+              {navLinks.map((link) => {
                 const active = isActive(link.path);
                 return (
                   <a
@@ -82,7 +84,26 @@ export function Layout({ currentPath, user, onLogout, onNavigate, children }: La
               })}
             </nav>
 
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="relative flex items-center">
+                <Globe
+                  className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#64748B]"
+                  aria-hidden="true"
+                />
+                <select
+                  value={lang}
+                  onChange={(e) => setLang(e.target.value as Language)}
+                  aria-label={t('navLanguage')}
+                  className="rounded-lg border border-[#CBD5CE] bg-[#FFFFFF] pl-8 pr-6 py-2 text-xs font-medium text-[#0F172A] hover:bg-[#EFF3F1] focus:border-[#047857] focus:outline-none cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  {LANGUAGE_OPTIONS.map((opt) => (
+                    <option key={opt.code} value={opt.code}>
+                      {opt.nativeLabel}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               {user ? (
                 <div className="relative hidden sm:block" ref={menuRef}>
                   <button
@@ -116,7 +137,7 @@ export function Layout({ currentPath, user, onLogout, onNavigate, children }: La
                         }}
                         className="w-full px-3.5 py-2 text-left text-xs font-medium text-[#334155] hover:bg-[#F7F9F8] cursor-pointer"
                       >
-                        Check eligibility
+                        {t('navCheck')}
                       </button>
                       <button
                         type="button"
@@ -127,7 +148,7 @@ export function Layout({ currentPath, user, onLogout, onNavigate, children }: La
                         }}
                         className="w-full px-3.5 py-2 text-left text-xs font-medium text-[#334155] hover:bg-[#F7F9F8] cursor-pointer"
                       >
-                        My results
+                        {t('navMyResults')}
                       </button>
                       <button
                         type="button"
@@ -139,7 +160,7 @@ export function Layout({ currentPath, user, onLogout, onNavigate, children }: La
                         className="mt-1 flex w-full items-center gap-2 border-t border-[#EFF3F1] px-3.5 py-2 text-left text-xs font-semibold text-[#B91C1C] hover:bg-[#FEF2F2] cursor-pointer"
                       >
                         <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                        Log out
+                        {t('navLogout')}
                       </button>
                     </div>
                   )}
@@ -153,13 +174,13 @@ export function Layout({ currentPath, user, onLogout, onNavigate, children }: La
                   }}
                   className="hidden sm:inline-flex items-center justify-center rounded-lg bg-[#047857] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#065F46] whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  Log in
+                  {t('navLogin')}
                 </button>
               )}
 
               <button
                 type="button"
-                aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                aria-label={mobileOpen ? t('closeMenu') : t('openMenu')}
                 aria-expanded={mobileOpen}
                 onClick={() => setMobileOpen((prev) => !prev)}
                 className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#0F172A] hover:bg-[#EFF3F1] transition-colors cursor-pointer"
@@ -174,7 +195,7 @@ export function Layout({ currentPath, user, onLogout, onNavigate, children }: La
               aria-label="Mobile navigation"
               className="md:hidden border-t border-[#E2E8E4] py-3 flex flex-col gap-1"
             >
-              {NAV_LINKS.map((link) => {
+              {navLinks.map((link) => {
                 const active = isActive(link.path);
                 return (
                   <a
@@ -211,7 +232,7 @@ export function Layout({ currentPath, user, onLogout, onNavigate, children }: La
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold text-[#B91C1C] hover:bg-[#FEF2F2] cursor-pointer"
                   >
                     <LogOut className="h-4 w-4" aria-hidden="true" />
-                    Log out
+                    {t('navLogout')}
                   </button>
                 </div>
               ) : (
@@ -223,7 +244,7 @@ export function Layout({ currentPath, user, onLogout, onNavigate, children }: La
                   }}
                   className="mt-2 w-full rounded-lg bg-[#047857] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#065F46] transition-colors cursor-pointer"
                 >
-                  Log in
+                  {t('navLogin')}
                 </button>
               )}
             </nav>
@@ -241,35 +262,49 @@ export function Layout({ currentPath, user, onLogout, onNavigate, children }: La
                 SchemeSetu
               </p>
               <p className="mt-2 text-sm leading-relaxed text-[#475569]">
-                An independent civic guide that helps students, farmers, families, and
-                small business owners discover central and state schemes they may qualify for.
+                {t('footerTagline')}
               </p>
-              <p className="mt-3 text-xs text-[#64748B]">
-                Guidance only — always confirm official criteria and deadlines on the
-                respective government portal before applying.
-              </p>
+              <p className="mt-3 text-xs text-[#64748B]">{t('footerDisclaimer')}</p>
             </div>
 
-            <div className="flex flex-wrap gap-x-8 gap-y-3 text-sm text-[#475569]">
-              {NAV_LINKS.map((link) => (
-                <a
-                  key={link.path}
-                  href={`#${link.path}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigate(link.path);
-                  }}
-                  className="hover:text-[#0F172A] transition-colors whitespace-nowrap"
+            <div className="flex flex-col gap-4 md:items-end">
+              <div className="flex flex-wrap gap-x-8 gap-y-3 text-sm text-[#475569]">
+                {navLinks.map((link) => (
+                  <a
+                    key={link.path}
+                    href={`#${link.path}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate(link.path);
+                    }}
+                    className="hover:text-[#0F172A] transition-colors whitespace-nowrap"
+                  >
+                    {link.label}
+                  </a>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2 text-xs text-[#64748B]">
+                <label htmlFor="footer-lang-select">{t('navLanguage')}:</label>
+                <select
+                  id="footer-lang-select"
+                  value={lang}
+                  onChange={(e) => setLang(e.target.value as Language)}
+                  className="rounded-md border border-[#CBD5CE] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#0F172A] focus:border-[#047857] focus:outline-none cursor-pointer"
                 >
-                  {link.label}
-                </a>
-              ))}
+                  {LANGUAGE_OPTIONS.map((opt) => (
+                    <option key={opt.code} value={opt.code}>
+                      {opt.nativeLabel}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
 
           <div className="mt-8 pt-6 border-t border-[#E2E8E4] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-[#64748B]">
-            <span>SchemeSetu · Independent eligibility helper</span>
-            <span>Passwords hashed securely on the server · Sessions expire automatically</span>
+            <span>{t('footerLeft')}</span>
+            <span>{t('footerRight')}</span>
           </div>
         </div>
       </footer>

@@ -1,5 +1,6 @@
 import { ArrowUpRight, Bookmark, Check, X } from 'lucide-react';
 import type { Scheme } from '../types/scheme';
+import { useI18n } from '../lib/i18n';
 
 interface SchemeCardProps {
   scheme: Scheme;
@@ -18,19 +19,21 @@ export function SchemeCard({
   status,
   reasons,
 }: SchemeCardProps) {
+  const { t, tOption } = useI18n();
+
   return (
     <article className="group flex flex-col rounded-xl border border-[#E2E8E4] bg-[#FFFFFF] p-6 transition-colors hover:border-[#CBD5CE]">
       <div className="flex items-start justify-between gap-3">
         <p className="text-xs text-[#64748B] leading-relaxed">
-          <span className="font-medium text-[#047857]">{scheme.category}</span>
+          <span className="font-medium text-[#047857]">{tOption(scheme.category)}</span>
           <span aria-hidden="true"> · </span>
-          <span>{scheme.level}</span>
+          <span>{tOption(scheme.level)}</span>
           {status === 'eligible' && (
             <>
               <span aria-hidden="true"> · </span>
               <span className="inline-flex items-center gap-1 font-medium text-[#065F46]">
                 <Check className="h-3 w-3" aria-hidden="true" />
-                Eligible
+                {t('cardEligible')}
               </span>
             </>
           )}
@@ -39,7 +42,7 @@ export function SchemeCard({
               <span aria-hidden="true"> · </span>
               <span className="inline-flex items-center gap-1 font-medium text-[#64748B]">
                 <X className="h-3 w-3" aria-hidden="true" />
-                Not matched
+                {t('cardNotMatched')}
               </span>
             </>
           )}
@@ -48,7 +51,11 @@ export function SchemeCard({
         <button
           type="button"
           onClick={() => onToggleSave(scheme.id)}
-          aria-label={saved ? `Remove ${scheme.name} from saved schemes` : `Save ${scheme.name}`}
+          aria-label={
+            saved
+              ? t('cardRemoveSave', { name: scheme.name })
+              : t('cardSave', { name: scheme.name })
+          }
           aria-pressed={saved}
           className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors cursor-pointer ${
             saved
@@ -85,7 +92,7 @@ export function SchemeCard({
 
       {reasons && reasons.length > 0 && (
         <p className="mt-2.5 text-xs leading-relaxed text-[#9A3412] bg-[#FFF7ED] rounded-md px-3 py-2">
-          Unmet: {reasons.join(' · ')}
+          {t('cardUnmetPrefix')} {reasons.join(' · ')}
         </p>
       )}
 
@@ -98,7 +105,7 @@ export function SchemeCard({
           }}
           className="font-medium text-[#047857] hover:text-[#065F46] hover:underline whitespace-nowrap"
         >
-          View details
+          {t('cardViewDetails')}
         </a>
 
         <a
@@ -107,7 +114,7 @@ export function SchemeCard({
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1 text-[#475569] hover:text-[#0F172A] transition-colors whitespace-nowrap"
         >
-          Official portal
+          {t('cardOfficialPortal')}
           <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
         </a>
       </div>

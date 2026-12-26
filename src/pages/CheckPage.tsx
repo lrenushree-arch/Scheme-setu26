@@ -8,6 +8,7 @@ import {
   SPECIAL_CATEGORIES,
 } from '../types/scheme';
 import { ApiError, submitEligibilityCheckApi } from '../lib/api';
+import { useI18n } from '../lib/i18n';
 import { queryToProfile } from '../lib/matcher';
 import { validateAge, validateIncome } from '../lib/validation';
 
@@ -15,8 +16,6 @@ interface CheckPageProps {
   initialQuery?: string;
   onComplete: (query: string) => void;
 }
-
-const STEPS = ['Basics', 'Background', 'Review'] as const;
 
 interface FormState {
   age: string;
@@ -28,48 +27,6 @@ interface FormState {
   income: string;
   special: string[];
 }
-
-const SAMPLE_PROFILES: Array<{ label: string; data: FormState }> = [
-  {
-    label: 'College student',
-    data: {
-      age: '20',
-      gender: 'Female',
-      state: 'Maharashtra',
-      category: 'OBC',
-      education: '12th pass / appearing',
-      occupation: 'Student',
-      income: '3.5',
-      special: [],
-    },
-  },
-  {
-    label: 'Smallholder farmer',
-    data: {
-      age: '44',
-      gender: 'Male',
-      state: 'Uttar Pradesh',
-      category: 'General',
-      education: '10th pass',
-      occupation: 'Farmer',
-      income: '1.8',
-      special: ['BPL / Antyodaya'],
-    },
-  },
-  {
-    label: 'Woman entrepreneur',
-    data: {
-      age: '32',
-      gender: 'Female',
-      state: 'Tamil Nadu',
-      category: 'SC',
-      education: 'Graduate',
-      occupation: 'Self-employed / Business',
-      income: '4.0',
-      special: [],
-    },
-  },
-];
 
 function buildInitialState(query?: string): FormState {
   if (query) {
@@ -100,11 +57,56 @@ function buildInitialState(query?: string): FormState {
 }
 
 export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
+  const { t, tOption, tError } = useI18n();
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<FormState>(() => buildInitialState(initialQuery));
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const steps = [t('stepBasics'), t('stepBackground'), t('stepReview')] as const;
+
+  const sampleProfiles: Array<{ label: string; data: FormState }> = [
+    {
+      label: t('sampleStudent'),
+      data: {
+        age: '20',
+        gender: 'Female',
+        state: 'Maharashtra',
+        category: 'OBC',
+        education: '12th pass / appearing',
+        occupation: 'Student',
+        income: '3.5',
+        special: [],
+      },
+    },
+    {
+      label: t('sampleFarmer'),
+      data: {
+        age: '44',
+        gender: 'Male',
+        state: 'Uttar Pradesh',
+        category: 'General',
+        education: '10th pass',
+        occupation: 'Farmer',
+        income: '1.8',
+        special: ['BPL / Antyodaya'],
+      },
+    },
+    {
+      label: t('sampleEntrepreneur'),
+      data: {
+        age: '32',
+        gender: 'Female',
+        state: 'Tamil Nadu',
+        category: 'SC',
+        education: 'Graduate',
+        occupation: 'Self-employed / Business',
+        income: '4.0',
+        special: [],
+      },
+    },
+  ];
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setFormError(null);
@@ -188,7 +190,7 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
     if (e) e.preventDefault();
     setFormError(null);
 
-    if (step < STEPS.length - 1) {
+    if (step < steps.length - 1) {
       handleNext();
       return;
     }
@@ -248,7 +250,7 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
           setStep(1);
         }
       } else {
-        setFormError('Could not validate your eligibility check right now. Please try again.');
+        setFormError(t('errUnableCheck'));
       }
     } finally {
       setSubmitting(false);
@@ -259,17 +261,15 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
     <div className="mx-auto max-w-3xl px-5 sm:px-8 py-10 sm:py-14">
       <div className="max-w-xl">
         <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#0F172A]">
-          Check your eligibility
+          {t('checkTitle')}
         </h1>
-        <p className="mt-2.5 text-sm sm:text-base text-[#475569]">
-          Your details are validated securely and matched against all central and state schemes.
-        </p>
+        <p className="mt-2.5 text-sm sm:text-base text-[#475569]">{t('checkSubtitle')}</p>
       </div>
 
       {/* Quick sample profiles */}
       <div className="mt-6 flex flex-wrap items-center gap-2 text-xs">
-        <span className="text-[#64748B] mr-1">Try example:</span>
-        {SAMPLE_PROFILES.map((sample) => (
+        <span className="text-[#64748B] mr-1">{t('checkTryExample')}</span>
+        {sampleProfiles.map((sample) => (
           <button
             key={sample.label}
             type="button"
@@ -291,7 +291,7 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
         aria-label="Eligibility check steps"
         className="mt-8 flex items-center gap-3 sm:gap-5 border-b border-[#E2E8E4] pb-5"
       >
-        {STEPS.map((label, idx) => {
+        {steps.map((label, idx) => {
           const isCurrent = idx === step;
           const isDone = idx < step;
           return (
@@ -327,7 +327,7 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
               >
                 {label}
               </span>
-              {idx < STEPS.length - 1 && (
+              {idx < steps.length - 1 && (
                 <span className="hidden sm:inline-block h-px w-8 bg-[#E2E8E4] ml-2" aria-hidden="true" />
               )}
             </li>
@@ -348,7 +348,7 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
                 htmlFor="age-input"
                 className="block text-sm font-semibold text-[#0F172A] mb-2"
               >
-                Age (in years)
+                {t('labelAge')}
               </label>
               <input
                 id="age-input"
@@ -358,7 +358,7 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
                 inputMode="numeric"
                 value={form.age}
                 onChange={(e) => update('age', e.target.value)}
-                placeholder="e.g. 22"
+                placeholder={t('placeholderAge')}
                 aria-invalid={Boolean(fieldErrors.age)}
                 aria-describedby={fieldErrors.age ? 'age-error' : undefined}
                 className={`w-full max-w-[200px] rounded-lg border bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#0F172A] tabular-nums placeholder:text-[#94A3B8] focus:outline-none ${
@@ -369,14 +369,14 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
               />
               {fieldErrors.age && (
                 <p id="age-error" role="alert" className="mt-1.5 text-xs font-medium text-[#B91C1C]">
-                  {fieldErrors.age}
+                  {tError(fieldErrors.age)}
                 </p>
               )}
             </div>
 
             <div>
               <span className="block text-sm font-semibold text-[#0F172A] mb-2">
-                Gender
+                {t('labelGender')}
               </span>
               <div className="flex flex-wrap gap-2">
                 {(['Male', 'Female', 'Other'] as const).map((option) => (
@@ -391,13 +391,13 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
                         : 'border-[#CBD5CE] bg-[#FFFFFF] text-[#334155] hover:bg-[#EFF3F1]'
                     }`}
                   >
-                    {option}
+                    {tOption(option)}
                   </button>
                 ))}
               </div>
               {fieldErrors.gender && (
                 <p role="alert" className="mt-1.5 text-xs font-medium text-[#B91C1C]">
-                  {fieldErrors.gender}
+                  {tError(fieldErrors.gender)}
                 </p>
               )}
             </div>
@@ -407,7 +407,7 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
                 htmlFor="state-select"
                 className="block text-sm font-semibold text-[#0F172A] mb-2"
               >
-                State / Union Territory
+                {t('labelState')}
               </label>
               <select
                 id="state-select"
@@ -417,13 +417,11 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
               >
                 {INDIAN_STATES.map((st) => (
                   <option key={st} value={st}>
-                    {st}
+                    {tOption(st)}
                   </option>
                 ))}
               </select>
-              <p className="mt-1.5 text-xs text-[#64748B]">
-                Helps include state-specific schemes such as West Bengal or Maharashtra benefits.
-              </p>
+              <p className="mt-1.5 text-xs text-[#64748B]">{t('hintState')}</p>
             </div>
           </div>
         )}
@@ -432,7 +430,7 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
           <div className="space-y-6">
             <div>
               <span className="block text-sm font-semibold text-[#0F172A] mb-2">
-                Social category
+                {t('labelSocialCategory')}
               </span>
               <div className="flex flex-wrap gap-2">
                 {SOCIAL_CATEGORIES.map((cat) => (
@@ -447,13 +445,13 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
                         : 'border-[#CBD5CE] bg-[#FFFFFF] text-[#334155] hover:bg-[#EFF3F1]'
                     }`}
                   >
-                    {cat}
+                    {tOption(cat)}
                   </button>
                 ))}
               </div>
               {fieldErrors.category && (
                 <p role="alert" className="mt-1.5 text-xs font-medium text-[#B91C1C]">
-                  {fieldErrors.category}
+                  {tError(fieldErrors.category)}
                 </p>
               )}
             </div>
@@ -464,7 +462,7 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
                   htmlFor="education-select"
                   className="block text-sm font-semibold text-[#0F172A] mb-2"
                 >
-                  Education level
+                  {t('labelEducation')}
                 </label>
                 <select
                   id="education-select"
@@ -472,16 +470,16 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
                   onChange={(e) => update('education', e.target.value)}
                   className="w-full rounded-lg border border-[#CBD5CE] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#047857] focus:outline-none"
                 >
-                  <option value="">Select education…</option>
+                  <option value="">{t('selectEducation')}</option>
                   {EDUCATION_LEVELS.map((ed) => (
                     <option key={ed} value={ed}>
-                      {ed}
+                      {tOption(ed)}
                     </option>
                   ))}
                 </select>
                 {fieldErrors.education && (
                   <p role="alert" className="mt-1.5 text-xs font-medium text-[#B91C1C]">
-                    {fieldErrors.education}
+                    {tError(fieldErrors.education)}
                   </p>
                 )}
               </div>
@@ -491,7 +489,7 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
                   htmlFor="occupation-select"
                   className="block text-sm font-semibold text-[#0F172A] mb-2"
                 >
-                  Primary occupation
+                  {t('labelOccupation')}
                 </label>
                 <select
                   id="occupation-select"
@@ -499,16 +497,16 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
                   onChange={(e) => update('occupation', e.target.value)}
                   className="w-full rounded-lg border border-[#CBD5CE] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#047857] focus:outline-none"
                 >
-                  <option value="">Select occupation…</option>
+                  <option value="">{t('selectOccupation')}</option>
                   {OCCUPATIONS.map((occ) => (
                     <option key={occ} value={occ}>
-                      {occ}
+                      {tOption(occ)}
                     </option>
                   ))}
                 </select>
                 {fieldErrors.occupation && (
                   <p role="alert" className="mt-1.5 text-xs font-medium text-[#B91C1C]">
-                    {fieldErrors.occupation}
+                    {tError(fieldErrors.occupation)}
                   </p>
                 )}
               </div>
@@ -519,7 +517,7 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
                 htmlFor="income-input"
                 className="block text-sm font-semibold text-[#0F172A] mb-2"
               >
-                Annual family income (₹ lakh)
+                {t('labelIncome')}
               </label>
               <input
                 id="income-input"
@@ -529,7 +527,7 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
                 inputMode="decimal"
                 value={form.income}
                 onChange={(e) => update('income', e.target.value)}
-                placeholder="e.g. 2.5"
+                placeholder={t('placeholderIncome')}
                 aria-invalid={Boolean(fieldErrors.income)}
                 aria-describedby={fieldErrors.income ? 'income-error' : undefined}
                 className={`w-full max-w-[200px] rounded-lg border bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#0F172A] tabular-nums placeholder:text-[#94A3B8] focus:outline-none ${
@@ -544,12 +542,10 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
                   role="alert"
                   className="mt-1.5 text-xs font-medium text-[#B91C1C]"
                 >
-                  {fieldErrors.income}
+                  {tError(fieldErrors.income)}
                 </p>
               )}
-              <p className="mt-1.5 text-xs text-[#64748B]">
-                Enter an approximate combined household figure per year. Zero (0) is allowed.
-              </p>
+              <p className="mt-1.5 text-xs text-[#64748B]">{t('hintIncome')}</p>
             </div>
           </div>
         )}
@@ -558,7 +554,7 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
           <div className="space-y-6">
             <div>
               <span className="block text-sm font-semibold text-[#0F172A] mb-2">
-                Do any priority categories apply? (optional)
+                {t('labelSpecial')}
               </span>
               <div className="flex flex-wrap gap-2">
                 {SPECIAL_CATEGORIES.map((item) => {
@@ -575,7 +571,7 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
                           : 'border-[#CBD5CE] bg-[#FFFFFF] text-[#334155] hover:bg-[#EFF3F1]'
                       }`}
                     >
-                      {item}
+                      {tOption(item)}
                     </button>
                   );
                 })}
@@ -584,46 +580,54 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
 
             <div className="pt-5 border-t border-[#E2E8E4]">
               <h2 className="text-sm font-semibold text-[#0F172A] mb-3">
-                Review your details
+                {t('reviewHeading')}
               </h2>
               <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-4 text-sm">
                 <div>
-                  <dt className="text-xs text-[#64748B]">Age</dt>
+                  <dt className="text-xs text-[#64748B]">{t('labelAge')}</dt>
                   <dd className="mt-0.5 font-medium text-[#0F172A] tabular-nums">
-                    {form.age || '—'} years
+                    {form.age || '—'} {t('reviewYears')}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-[#64748B]">Gender</dt>
-                  <dd className="mt-0.5 font-medium text-[#0F172A]">{form.gender || '—'}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-[#64748B]">Category</dt>
-                  <dd className="mt-0.5 font-medium text-[#0F172A]">{form.category || '—'}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-[#64748B]">Income</dt>
-                  <dd className="mt-0.5 font-medium text-[#0F172A] tabular-nums">
-                    ₹{form.income === '' ? '0' : form.income} lakh/yr
+                  <dt className="text-xs text-[#64748B]">{t('labelGender')}</dt>
+                  <dd className="mt-0.5 font-medium text-[#0F172A]">
+                    {form.gender ? tOption(form.gender) : '—'}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-[#64748B]">Education</dt>
-                  <dd className="mt-0.5 font-medium text-[#0F172A]">{form.education || '—'}</dd>
+                  <dt className="text-xs text-[#64748B]">{t('labelSocialCategory')}</dt>
+                  <dd className="mt-0.5 font-medium text-[#0F172A]">
+                    {form.category ? tOption(form.category) : '—'}
+                  </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-[#64748B]">Occupation</dt>
-                  <dd className="mt-0.5 font-medium text-[#0F172A]">{form.occupation || '—'}</dd>
+                  <dt className="text-xs text-[#64748B]">{t('labelIncome')}</dt>
+                  <dd className="mt-0.5 font-medium text-[#0F172A] tabular-nums">
+                    ₹{form.income === '' ? '0' : form.income} {t('reviewLakhYr')}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-[#64748B]">{t('labelEducation')}</dt>
+                  <dd className="mt-0.5 font-medium text-[#0F172A]">
+                    {form.education ? tOption(form.education) : '—'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-[#64748B]">{t('labelOccupation')}</dt>
+                  <dd className="mt-0.5 font-medium text-[#0F172A]">
+                    {form.occupation ? tOption(form.occupation) : '—'}
+                  </dd>
                 </div>
                 <div className="col-span-2">
-                  <dt className="text-xs text-[#64748B]">State / UT</dt>
-                  <dd className="mt-0.5 font-medium text-[#0F172A]">{form.state}</dd>
+                  <dt className="text-xs text-[#64748B]">{t('labelState')}</dt>
+                  <dd className="mt-0.5 font-medium text-[#0F172A]">{tOption(form.state)}</dd>
                 </div>
                 {form.special.length > 0 && (
                   <div className="col-span-2 sm:col-span-4">
-                    <dt className="text-xs text-[#64748B]">Priority categories</dt>
+                    <dt className="text-xs text-[#64748B]">{t('reviewPriority')}</dt>
                     <dd className="mt-0.5 font-medium text-[#0F172A]">
-                      {form.special.join(', ')}
+                      {form.special.map((s) => tOption(s)).join(', ')}
                     </dd>
                   </div>
                 )}
@@ -634,7 +638,7 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
 
         {formError && (
           <p role="alert" className="mt-5 text-sm font-medium text-[#B91C1C]">
-            {formError}
+            {tError(formError)}
           </p>
         )}
 
@@ -649,16 +653,16 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
             className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-medium text-[#334155] hover:bg-[#EFF3F1] disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back
+            {t('btnBack')}
           </button>
 
-          {step < STEPS.length - 1 ? (
+          {step < steps.length - 1 ? (
             <button
               type="button"
               onClick={handleNext}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1E293B] transition-colors cursor-pointer"
             >
-              Continue
+              {t('btnContinue')}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           ) : (
@@ -667,7 +671,7 @@ export function CheckPage({ initialQuery, onComplete }: CheckPageProps) {
               disabled={submitting}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#047857] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#065F46] disabled:opacity-60 transition-colors cursor-pointer"
             >
-              {submitting ? 'Checking…' : 'See my matches'}
+              {submitting ? t('btnChecking') : t('btnSeeMatches')}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           )}

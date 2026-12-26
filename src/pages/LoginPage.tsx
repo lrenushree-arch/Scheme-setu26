@@ -7,6 +7,7 @@ import {
   resetPassword,
   type AuthUser,
 } from '../lib/api';
+import { useI18n } from '../lib/i18n';
 import {
   validateEmail,
   validatePassword,
@@ -20,6 +21,7 @@ interface LoginPageProps {
 }
 
 export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPageProps) {
+  const { t, tError } = useI18n();
   const [mode, setMode] = useState<'login' | 'forgot' | 'reset'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -64,7 +66,7 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
         setFieldErrors(err.fieldErrors);
         setFormError(err.message);
       } else {
-        setFormError('Unable to sign in right now. Please try again.');
+        setFormError(t('errUnableLogin'));
       }
     } finally {
       setSubmitting(false);
@@ -98,7 +100,7 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
         setFieldErrors(err.fieldErrors);
         setFormError(err.message);
       } else {
-        setFormError('Unable to process password reset request.');
+        setFormError(t('errUnableReset'));
       }
     } finally {
       setSubmitting(false);
@@ -146,7 +148,7 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
         setFieldErrors(err.fieldErrors);
         setFormError(err.message);
       } else {
-        setFormError('Unable to reset password right now.');
+        setFormError(t('errUnableReset'));
       }
     } finally {
       setSubmitting(false);
@@ -160,16 +162,14 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
           <>
             <div>
               <h1 className="font-display text-2xl font-bold tracking-tight text-[#0F172A]">
-                Log in to SchemeSetu
+                {t('loginTitle')}
               </h1>
-              <p className="mt-1.5 text-sm text-[#475569]">
-                Access your eligibility checks and saved scheme shortlist.
-              </p>
+              <p className="mt-1.5 text-sm text-[#475569]">{t('loginSubtitle')}</p>
             </div>
 
             {redirectTo && (
               <p className="mt-4 rounded-lg bg-[#EFF3F1] px-3.5 py-2.5 text-xs text-[#334155]">
-                Please log in to continue to your eligibility check.
+                {t('loginRedirectBanner')}
               </p>
             )}
 
@@ -188,7 +188,7 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                   htmlFor="login-email"
                   className="block text-sm font-semibold text-[#0F172A] mb-1.5"
                 >
-                  Email address
+                  {t('labelEmail')}
                 </label>
                 <input
                   id="login-email"
@@ -200,7 +200,7 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                     setFieldErrors((prev) => ({ ...prev, email: '' }));
                     setFormError(null);
                   }}
-                  placeholder="you@example.com"
+                  placeholder={t('placeholderEmail')}
                   className={`w-full rounded-lg border bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none ${
                     fieldErrors.email
                       ? 'border-[#DC2626] focus:border-[#DC2626]'
@@ -209,7 +209,7 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                 />
                 {fieldErrors.email && (
                   <p role="alert" className="mt-1.5 text-xs font-medium text-[#B91C1C]">
-                    {fieldErrors.email}
+                    {tError(fieldErrors.email)}
                   </p>
                 )}
               </div>
@@ -220,7 +220,7 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                     htmlFor="login-password"
                     className="block text-sm font-semibold text-[#0F172A]"
                   >
-                    Password
+                    {t('labelPassword')}
                   </label>
                   <button
                     type="button"
@@ -232,7 +232,7 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                     }}
                     className="text-xs font-medium text-[#047857] hover:underline cursor-pointer"
                   >
-                    Forgot password?
+                    {t('forgotPasswordLink')}
                   </button>
                 </div>
 
@@ -247,7 +247,7 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                       setFieldErrors((prev) => ({ ...prev, password: '' }));
                       setFormError(null);
                     }}
-                    placeholder="Enter your password"
+                    placeholder={t('placeholderPassword')}
                     className={`w-full rounded-lg border bg-[#FFFFFF] pl-3.5 pr-11 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none ${
                       fieldErrors.password
                         ? 'border-[#DC2626] focus:border-[#DC2626]'
@@ -256,7 +256,7 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                   />
                   <button
                     type="button"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? t('hidePassword') : t('showPassword')}
                     onClick={() => setShowPassword((prev) => !prev)}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1.5 text-[#64748B] hover:text-[#0F172A] cursor-pointer"
                   >
@@ -266,14 +266,14 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
 
                 {fieldErrors.password && (
                   <p role="alert" className="mt-1.5 text-xs font-medium text-[#B91C1C]">
-                    {fieldErrors.password}
+                    {tError(fieldErrors.password)}
                   </p>
                 )}
               </div>
 
               {formError && (
                 <p role="alert" className="text-sm font-medium text-[#B91C1C]">
-                  {formError}
+                  {tError(formError)}
                 </p>
               )}
 
@@ -282,12 +282,12 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                 disabled={submitting}
                 className="w-full rounded-lg bg-[#047857] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#065F46] disabled:opacity-60 transition-colors cursor-pointer"
               >
-                {submitting ? 'Logging in…' : 'Log in'}
+                {submitting ? t('btnLoggingIn') : t('btnLogin')}
               </button>
             </form>
 
             <p className="mt-6 pt-5 border-t border-[#EFF3F1] text-center text-sm text-[#475569]">
-              New to SchemeSetu?{' '}
+              {t('loginNewPrompt')}{' '}
               <a
                 href={`#/signup${redirectTo ? `?redirect=${encodeURIComponent(redirectTo)}` : ''}`}
                 onClick={(e) => {
@@ -300,7 +300,7 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                 }}
                 className="font-semibold text-[#047857] hover:underline"
               >
-                Create a new account
+                {t('loginCreateAccountLink')}
               </a>
             </p>
           </>
@@ -318,15 +318,13 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
               className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] hover:text-[#0F172A] cursor-pointer"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Back to log in
+              {t('backToLogin')}
             </button>
 
             <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-[#0F172A]">
-              Reset your password
+              {t('resetTitle')}
             </h1>
-            <p className="mt-1.5 text-sm text-[#475569]">
-              Enter the email linked to your account to request a one-time reset code.
-            </p>
+            <p className="mt-1.5 text-sm text-[#475569]">{t('resetSubtitle')}</p>
 
             <form noValidate onSubmit={handleForgotSubmit} className="mt-6 space-y-5">
               <div>
@@ -334,7 +332,7 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                   htmlFor="forgot-email"
                   className="block text-sm font-semibold text-[#0F172A] mb-1.5"
                 >
-                  Email address
+                  {t('labelEmail')}
                 </label>
                 <input
                   id="forgot-email"
@@ -346,7 +344,7 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                     setFieldErrors({});
                     setFormError(null);
                   }}
-                  placeholder="you@example.com"
+                  placeholder={t('placeholderEmail')}
                   className={`w-full rounded-lg border bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none ${
                     fieldErrors.email
                       ? 'border-[#DC2626] focus:border-[#DC2626]'
@@ -355,14 +353,14 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                 />
                 {fieldErrors.email && (
                   <p role="alert" className="mt-1.5 text-xs font-medium text-[#B91C1C]">
-                    {fieldErrors.email}
+                    {tError(fieldErrors.email)}
                   </p>
                 )}
               </div>
 
               {formError && (
                 <p role="alert" className="text-sm font-medium text-[#B91C1C]">
-                  {formError}
+                  {tError(formError)}
                 </p>
               )}
 
@@ -371,7 +369,7 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                 disabled={submitting}
                 className="w-full rounded-lg bg-[#047857] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#065F46] disabled:opacity-60 transition-colors cursor-pointer"
               >
-                {submitting ? 'Generating code…' : 'Request reset code'}
+                {submitting ? t('btnRequestingCode') : t('btnRequestCode')}
               </button>
             </form>
           </>
@@ -389,11 +387,11 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
               className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] hover:text-[#0F172A] cursor-pointer"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Back to log in
+              {t('backToLogin')}
             </button>
 
             <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-[#0F172A]">
-              Set a new password
+              {t('setNewPasswordTitle')}
             </h1>
 
             {notice && (
@@ -407,7 +405,7 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
 
             {previewCode && (
               <p className="mt-3 rounded-lg bg-[#EFF3F1] px-3.5 py-2.5 text-xs text-[#334155]">
-                Preview reset code:{' '}
+                {t('previewCodeLabel')}{' '}
                 <span className="font-mono font-semibold text-[#0F172A]">{previewCode}</span>
               </p>
             )}
@@ -418,7 +416,7 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                   htmlFor="reset-code"
                   className="block text-sm font-semibold text-[#0F172A] mb-1.5"
                 >
-                  Reset code
+                  {t('labelResetCode')}
                 </label>
                 <input
                   id="reset-code"
@@ -428,12 +426,12 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                     setResetCode(e.target.value);
                     setFieldErrors((prev) => ({ ...prev, code: '' }));
                   }}
-                  placeholder="Enter reset code"
+                  placeholder={t('placeholderResetCode')}
                   className="w-full rounded-lg border border-[#CBD5CE] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-sm uppercase text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#047857] focus:outline-none"
                 />
                 {fieldErrors.code && (
                   <p role="alert" className="mt-1.5 text-xs font-medium text-[#B91C1C]">
-                    {fieldErrors.code}
+                    {tError(fieldErrors.code)}
                   </p>
                 )}
               </div>
@@ -443,7 +441,7 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                   htmlFor="new-password"
                   className="block text-sm font-semibold text-[#0F172A] mb-1.5"
                 >
-                  New password
+                  {t('labelNewPassword')}
                 </label>
                 <div className="relative">
                   <input
@@ -454,12 +452,12 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                       setNewPassword(e.target.value);
                       setFieldErrors((prev) => ({ ...prev, password: '' }));
                     }}
-                    placeholder="At least 8 characters"
+                    placeholder={t('placeholderNewPassword')}
                     className="w-full rounded-lg border border-[#CBD5CE] bg-[#FFFFFF] pl-3.5 pr-11 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#047857] focus:outline-none"
                   />
                   <button
                     type="button"
-                    aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showNewPassword ? t('hidePassword') : t('showPassword')}
                     onClick={() => setShowNewPassword((prev) => !prev)}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1.5 text-[#64748B] hover:text-[#0F172A] cursor-pointer"
                   >
@@ -468,7 +466,7 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                 </div>
                 {fieldErrors.password && (
                   <p role="alert" className="mt-1.5 text-xs font-medium text-[#B91C1C]">
-                    {fieldErrors.password}
+                    {tError(fieldErrors.password)}
                   </p>
                 )}
               </div>
@@ -478,7 +476,7 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                   htmlFor="confirm-new-password"
                   className="block text-sm font-semibold text-[#0F172A] mb-1.5"
                 >
-                  Confirm new password
+                  {t('labelConfirmNewPassword')}
                 </label>
                 <input
                   id="confirm-new-password"
@@ -488,19 +486,19 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                     setConfirmNewPassword(e.target.value);
                     setFieldErrors((prev) => ({ ...prev, confirmPassword: '' }));
                   }}
-                  placeholder="Re-enter your new password"
+                  placeholder={t('placeholderConfirmNewPassword')}
                   className="w-full rounded-lg border border-[#CBD5CE] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#047857] focus:outline-none"
                 />
                 {fieldErrors.confirmPassword && (
                   <p role="alert" className="mt-1.5 text-xs font-medium text-[#B91C1C]">
-                    {fieldErrors.confirmPassword}
+                    {tError(fieldErrors.confirmPassword)}
                   </p>
                 )}
               </div>
 
               {formError && (
                 <p role="alert" className="text-sm font-medium text-[#B91C1C]">
-                  {formError}
+                  {tError(formError)}
                 </p>
               )}
 
@@ -509,7 +507,7 @@ export function LoginPage({ redirectTo, onAuthenticated, onNavigate }: LoginPage
                 disabled={submitting}
                 className="w-full rounded-lg bg-[#047857] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#065F46] disabled:opacity-60 transition-colors cursor-pointer"
               >
-                {submitting ? 'Updating password…' : 'Update password'}
+                {submitting ? t('btnUpdatingPassword') : t('btnUpdatePassword')}
               </button>
             </form>
           </>

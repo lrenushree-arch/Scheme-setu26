@@ -1,6 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import { SCHEMES } from '../data/schemes';
 import { SCHEME_CATEGORIES } from '../types/scheme';
+import { useI18n } from '../lib/i18n';
 import { MediaImage } from '../components/MediaImage';
 import { SchemeCard } from '../components/SchemeCard';
 
@@ -10,32 +11,18 @@ interface HomePageProps {
   onNavigate: (to: string) => void;
 }
 
-const STEPS = [
-  {
-    number: '01',
-    title: 'Share basic details',
-    description:
-      'Enter age, gender, social category, education, occupation, annual income, and state. Takes under two minutes.',
-  },
-  {
-    number: '02',
-    title: 'Run instant local matching',
-    description:
-      'Your answers are checked directly in your browser against eligibility rules for every central and state programme listed.',
-  },
-  {
-    number: '03',
-    title: 'Shortlist and apply officially',
-    description:
-      'Review qualifying schemes, see why others did not match, prepare documents, and go straight to the official portal.',
-  },
-];
-
 export function HomePage({ savedIds, onToggleSave, onNavigate }: HomePageProps) {
+  const { t } = useI18n();
   const featured = SCHEMES.filter((s) => s.featured);
   const categoryCount = SCHEME_CATEGORIES.length - 1;
   const centralCount = SCHEMES.filter((s) => s.level === 'Central').length;
   const stateCount = SCHEMES.filter((s) => s.level === 'State').length;
+
+  const steps = [
+    { number: '01', title: t('homeStep1Title'), description: t('homeStep1Body') },
+    { number: '02', title: t('homeStep2Title'), description: t('homeStep2Body') },
+    { number: '03', title: t('homeStep3Title'), description: t('homeStep3Body') },
+  ];
 
   return (
     <div>
@@ -44,18 +31,14 @@ export function HomePage({ savedIds, onToggleSave, onNavigate }: HomePageProps) 
         <div className="mx-auto max-w-6xl px-5 sm:px-8 py-12 sm:py-16 lg:py-20">
           <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
             <div className="lg:col-span-6 flex flex-col justify-center">
-              <p className="text-xs font-medium text-[#047857]">
-                Free to use · Secure account access · Central &amp; state schemes
-              </p>
+              <p className="text-xs font-medium text-[#047857]">{t('homeKicker')}</p>
 
-              <h1 className="mt-4 font-display text-[clamp(2.25rem,4vw,3.5rem)] font-bold tracking-tight leading-[1.08] text-[#0F172A] text-balance">
-                Find government schemes and scholarships you qualify for.
+              <h1 className="mt-4 font-display text-[clamp(2.25rem,4vw,3.5rem)] font-bold tracking-tight leading-[1.12] text-[#0F172A] text-balance">
+                {t('homeHeroTitle')}
               </h1>
 
               <p className="mt-5 text-base sm:text-lg leading-relaxed text-[#475569] max-w-xl">
-                Answer seven straightforward questions about your background. SchemeSetu
-                immediately compares your profile against verified Indian welfare programmes,
-                education grants, farm support, and business credit schemes.
+                {t('homeHeroSubtitle')}
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -64,7 +47,7 @@ export function HomePage({ savedIds, onToggleSave, onNavigate }: HomePageProps) 
                   onClick={() => onNavigate('/check')}
                   className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#047857] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#065F46] whitespace-nowrap cursor-pointer"
                 >
-                  Check my eligibility
+                  {t('homePrimaryCta')}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
 
@@ -73,7 +56,7 @@ export function HomePage({ savedIds, onToggleSave, onNavigate }: HomePageProps) 
                   onClick={() => onNavigate('/schemes')}
                   className="inline-flex items-center justify-center rounded-lg border border-[#CBD5CE] bg-[#FFFFFF] px-5 py-3 text-sm font-medium text-[#0F172A] transition-colors hover:bg-[#EFF3F1] whitespace-nowrap cursor-pointer"
                 >
-                  Browse all schemes
+                  {t('homeSecondaryCta')}
                 </button>
               </div>
             </div>
@@ -96,25 +79,25 @@ export function HomePage({ savedIds, onToggleSave, onNavigate }: HomePageProps) 
               <p className="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] tabular-nums">
                 {SCHEMES.length}
               </p>
-              <p className="mt-1 text-sm text-[#475569]">Schemes indexed</p>
+              <p className="mt-1 text-sm text-[#475569]">{t('homeStatIndexed')}</p>
             </div>
             <div>
               <p className="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] tabular-nums">
                 {categoryCount}
               </p>
-              <p className="mt-1 text-sm text-[#475569]">Support categories</p>
+              <p className="mt-1 text-sm text-[#475569]">{t('homeStatCategories')}</p>
             </div>
             <div>
               <p className="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] tabular-nums">
                 {centralCount} / {stateCount}
               </p>
-              <p className="mt-1 text-sm text-[#475569]">Central and state entries</p>
+              <p className="mt-1 text-sm text-[#475569]">{t('homeStatLevels')}</p>
             </div>
             <div>
               <p className="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] tabular-nums">
-                2-min
+                {t('homeStatSpeedValue')}
               </p>
-              <p className="mt-1 text-sm text-[#475569]">Eligibility check</p>
+              <p className="mt-1 text-sm text-[#475569]">{t('homeStatSpeed')}</p>
             </div>
           </div>
         </div>
@@ -125,18 +108,16 @@ export function HomePage({ savedIds, onToggleSave, onNavigate }: HomePageProps) 
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">
-              Featured programmes
+              {t('homeFeaturedTitle')}
             </h2>
-            <p className="mt-1.5 text-sm text-[#475569]">
-              A starting sample across education, agriculture, healthcare, and small enterprise.
-            </p>
+            <p className="mt-1.5 text-sm text-[#475569]">{t('homeFeaturedSubtitle')}</p>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('/schemes')}
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#047857] hover:text-[#065F46] hover:underline self-start sm:self-auto whitespace-nowrap cursor-pointer"
           >
-            View all {SCHEMES.length} schemes
+            {t('homeViewAll', { count: SCHEMES.length })}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
@@ -167,20 +148,17 @@ export function HomePage({ savedIds, onToggleSave, onNavigate }: HomePageProps) 
                   className="h-full w-full object-cover"
                 />
               </div>
-              <p className="mt-4 text-xs font-medium text-[#047857]">Agriculture &amp; rural support</p>
+              <p className="mt-4 text-xs font-medium text-[#047857]">{t('homeAgriKicker')}</p>
               <h3 className="mt-1.5 font-display text-xl font-semibold text-[#0F172A]">
-                Direct farmer support, crop cover, and low-interest credit
+                {t('homeAgriTitle')}
               </h3>
-              <p className="mt-2 text-sm leading-relaxed text-[#475569]">
-                Compare PM-KISAN income transfers, Kisan Credit Card limits, and subsidised
-                crop insurance under PM Fasal Bima Yojana.
-              </p>
+              <p className="mt-2 text-sm leading-relaxed text-[#475569]">{t('homeAgriBody')}</p>
               <button
                 type="button"
                 onClick={() => onNavigate('/schemes?category=Agriculture')}
                 className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#047857] hover:text-[#065F46] hover:underline self-start cursor-pointer"
               >
-                Explore agriculture schemes
+                {t('homeAgriLink')}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
@@ -194,20 +172,17 @@ export function HomePage({ savedIds, onToggleSave, onNavigate }: HomePageProps) 
                   className="h-full w-full object-cover"
                 />
               </div>
-              <p className="mt-4 text-xs font-medium text-[#047857]">Business &amp; livelihoods</p>
+              <p className="mt-4 text-xs font-medium text-[#047857]">{t('homeBizKicker')}</p>
               <h3 className="mt-1.5 font-display text-xl font-semibold text-[#0F172A]">
-                Collateral-free loans and toolkit grants for founders and artisans
+                {t('homeBizTitle')}
               </h3>
-              <p className="mt-2 text-sm leading-relaxed text-[#475569]">
-                Check eligibility for Mudra loans, Stand-Up India, PM Vishwakarma artisan
-                grants, and PM SVANidhi micro-credit.
-              </p>
+              <p className="mt-2 text-sm leading-relaxed text-[#475569]">{t('homeBizBody')}</p>
               <button
                 type="button"
                 onClick={() => onNavigate('/schemes?category=Business')}
                 className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#047857] hover:text-[#065F46] hover:underline self-start cursor-pointer"
               >
-                Explore business schemes
+                {t('homeBizLink')}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
@@ -219,15 +194,13 @@ export function HomePage({ savedIds, onToggleSave, onNavigate }: HomePageProps) 
       <section className="mx-auto max-w-6xl px-5 sm:px-8 py-14 sm:py-20">
         <div className="max-w-2xl">
           <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">
-            How eligibility matching works
+            {t('homeHowTitle')}
           </h2>
-          <p className="mt-2 text-sm sm:text-base text-[#475569]">
-            Clear rules, plain-language reasons, and no account sign-up wall.
-          </p>
+          <p className="mt-2 text-sm sm:text-base text-[#475569]">{t('homeHowSubtitle')}</p>
         </div>
 
         <div className="mt-10 grid md:grid-cols-3 gap-8 pt-8 border-t border-[#E2E8E4]">
-          {STEPS.map((step) => (
+          {steps.map((step) => (
             <div key={step.number}>
               <p className="font-mono text-sm font-medium text-[#047857] tabular-nums">
                 {step.number}
@@ -245,18 +218,16 @@ export function HomePage({ savedIds, onToggleSave, onNavigate }: HomePageProps) 
         <div className="mt-12 rounded-xl border border-[#E2E8E4] bg-[#FFFFFF] px-6 py-8 sm:px-10 sm:py-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div>
             <h3 className="font-display text-xl font-bold text-[#0F172A]">
-              Ready to see what matches your profile?
+              {t('homeCtaTitle')}
             </h3>
-            <p className="mt-1 text-sm text-[#475569]">
-              Complete the 3-step checker and bookmark programmes to revisit later.
-            </p>
+            <p className="mt-1 text-sm text-[#475569]">{t('homeCtaSubtitle')}</p>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('/check')}
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#047857] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#065F46] whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Start checking now
+            {t('homeCtaButton')}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>

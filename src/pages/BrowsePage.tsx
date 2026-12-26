@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Bookmark, Search, X } from 'lucide-react';
 import { SCHEMES } from '../data/schemes';
 import { INDIAN_STATES, SCHEME_CATEGORIES } from '../types/scheme';
+import { useI18n } from '../lib/i18n';
 import { SchemeCard } from '../components/SchemeCard';
 
 interface BrowsePageProps {
@@ -17,6 +18,7 @@ export function BrowsePage({
   onToggleSave,
   onNavigate,
 }: BrowsePageProps) {
+  const { t, tOption } = useI18n();
   const initialCategory = useMemo(() => {
     const params = new URLSearchParams(query);
     const raw = params.get('category');
@@ -73,10 +75,10 @@ export function BrowsePage({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#0F172A]">
-            Browse all schemes
+            {t('browseTitle')}
           </h1>
           <p className="mt-2 text-sm sm:text-base text-[#475569] tabular-nums">
-            Search and filter {SCHEMES.length} central and state programmes across India.
+            {t('browseSubtitle', { count: SCHEMES.length })}
           </p>
         </div>
 
@@ -91,7 +93,7 @@ export function BrowsePage({
           }`}
         >
           <Bookmark className={`h-4 w-4 ${onlySaved ? 'fill-current' : ''}`} aria-hidden="true" />
-          Saved ({savedIds.length})
+          {t('browseSavedBtn', { count: savedIds.length })}
         </button>
       </div>
 
@@ -106,15 +108,15 @@ export function BrowsePage({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by scheme name, ministry, or keyword…"
-            aria-label="Search schemes"
+            placeholder={t('browseSearchPlaceholder')}
+            aria-label={t('browseSearchAria')}
             className="w-full rounded-lg border border-[#CBD5CE] bg-[#FFFFFF] pl-10 pr-9 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#047857] focus:outline-none"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch('')}
-              aria-label="Clear search"
+              aria-label={t('browseClearSearch')}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#64748B] hover:text-[#0F172A] cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
@@ -126,12 +128,12 @@ export function BrowsePage({
           <select
             value={stateFilter}
             onChange={(e) => setStateFilter(e.target.value)}
-            aria-label="Filter by state"
+            aria-label={t('browseFilterStateAria')}
             className="w-full rounded-lg border border-[#CBD5CE] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#047857] focus:outline-none"
           >
             {INDIAN_STATES.map((st) => (
               <option key={st} value={st}>
-                {st}
+                {tOption(st)}
               </option>
             ))}
           </select>
@@ -149,7 +151,7 @@ export function BrowsePage({
                   : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
-              {lvl}
+              {tOption(lvl)}
             </button>
           ))}
         </div>
@@ -173,22 +175,29 @@ export function BrowsePage({
                 : 'bg-[#EFF3F1] text-[#334155] hover:bg-[#E2E8E4]'
             }`}
           >
-            {cat}
+            {tOption(cat)}
           </button>
         ))}
       </div>
 
       <div className="mt-6 flex items-center justify-between text-xs text-[#64748B]">
         <span className="tabular-nums">
-          Showing {filtered.length} {filtered.length === 1 ? 'scheme' : 'schemes'}
+          {t('browseShowing', {
+            count: filtered.length,
+            noun: filtered.length === 1 ? t('schemeSingular') : t('schemePlural'),
+          })}
         </span>
-        {(search || category !== 'All' || levelFilter !== 'All' || stateFilter !== 'All states' || onlySaved) && (
+        {(search ||
+          category !== 'All' ||
+          levelFilter !== 'All' ||
+          stateFilter !== 'All states' ||
+          onlySaved) && (
           <button
             type="button"
             onClick={resetFilters}
             className="font-medium text-[#047857] hover:underline cursor-pointer"
           >
-            Clear filters
+            {t('browseClearFilters')}
           </button>
         )}
       </div>
@@ -197,20 +206,20 @@ export function BrowsePage({
         <div className="mt-6 rounded-xl border border-dashed border-[#CBD5CE] bg-[#FFFFFF] p-12 text-center">
           <p className="text-sm font-medium text-[#0F172A]">
             {onlySaved && savedIds.length === 0
-              ? 'You have not saved any schemes yet.'
-              : 'No schemes match your current filters.'}
+              ? t('browseNoSavedTitle')
+              : t('browseNoResultsTitle')}
           </p>
           <p className="mt-1.5 text-xs text-[#64748B]">
             {onlySaved && savedIds.length === 0
-              ? 'Click the bookmark icon on any scheme card to build a shortlist.'
-              : 'Try broadening your search keyword or switching back to all categories.'}
+              ? t('browseNoSavedBody')
+              : t('browseNoResultsBody')}
           </p>
           <button
             type="button"
             onClick={resetFilters}
             className="mt-4 inline-flex items-center rounded-lg border border-[#CBD5CE] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#0F172A] hover:bg-[#EFF3F1] cursor-pointer"
           >
-            Reset filters
+            {t('browseResetBtn')}
           </button>
         </div>
       ) : (

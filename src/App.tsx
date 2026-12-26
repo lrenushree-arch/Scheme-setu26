@@ -7,6 +7,7 @@ import {
   type AuthUser,
 } from './lib/api';
 import { useRouter } from './lib/router';
+import { useI18n } from './lib/i18n';
 import { HomePage } from './pages/HomePage';
 import { CheckPage } from './pages/CheckPage';
 import { ResultsPage } from './pages/ResultsPage';
@@ -20,6 +21,7 @@ const PROTECTED_PATHS = new Set(['/check', '/results']);
 
 export default function App() {
   const { path, query, navigate } = useRouter();
+  const { t } = useI18n();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
 
@@ -117,7 +119,7 @@ export default function App() {
   if (!authReady && (PROTECTED_PATHS.has(path) || path === '/login' || path === '/signup')) {
     content = (
       <div className="mx-auto max-w-md px-5 py-24 text-center text-sm text-[#475569]">
-        Checking session…
+        {t('checkingSession')}
       </div>
     );
   } else if (path === '/login') {

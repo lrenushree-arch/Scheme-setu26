@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowUpRight, Bookmark, Check, X } from 'lucide-react';
 import { SCHEMES } from '../data/schemes';
+import { useI18n } from '../lib/i18n';
 import { evaluateScheme, listEligibilityRules, queryToProfile } from '../lib/matcher';
 import { SchemeCard } from '../components/SchemeCard';
 
@@ -18,24 +19,23 @@ export function SchemeDetailPage({
   onToggleSave,
   onNavigate,
 }: SchemeDetailPageProps) {
+  const { t, tOption } = useI18n();
   const scheme = SCHEMES.find((s) => s.id === schemeId);
 
   if (!scheme) {
     return (
       <div className="mx-auto max-w-3xl px-5 sm:px-8 py-20 text-center">
         <h1 className="font-display text-2xl font-bold text-[#0F172A]">
-          Scheme not found
+          {t('detailNotFoundTitle')}
         </h1>
-        <p className="mt-2 text-sm text-[#475569]">
-          This link may be outdated. Return to the directory to explore available schemes.
-        </p>
+        <p className="mt-2 text-sm text-[#475569]">{t('detailNotFoundBody')}</p>
         <button
           type="button"
           onClick={() => onNavigate('/schemes')}
           className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[#047857] hover:underline cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to all schemes
+          {t('detailBackToAll')}
         </button>
       </div>
     );
@@ -58,14 +58,14 @@ export function SchemeDetailPage({
         className="inline-flex items-center gap-1.5 text-sm font-medium text-[#475569] hover:text-[#0F172A] transition-colors cursor-pointer"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        All schemes
+        {t('detailBackAll')}
       </button>
 
       <div className="mt-6">
         <p className="text-xs text-[#64748B]">
-          <span className="font-semibold text-[#047857]">{scheme.category}</span>
+          <span className="font-semibold text-[#047857]">{tOption(scheme.category)}</span>
           <span aria-hidden="true"> · </span>
-          <span>{scheme.level} Government</span>
+          <span>{t('detailGovSuffix', { level: tOption(scheme.level) })}</span>
           <span aria-hidden="true"> · </span>
           <span>{scheme.ministry}</span>
         </p>
@@ -82,7 +82,7 @@ export function SchemeDetailPage({
       {/* Award & primary action block */}
       <div className="mt-8 rounded-xl border border-[#E2E8E4] bg-[#FFFFFF] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
         <div>
-          <p className="text-xs font-medium text-[#64748B]">Key benefit / award</p>
+          <p className="text-xs font-medium text-[#64748B]">{t('detailKeyBenefit')}</p>
           <p className="mt-1 font-display text-xl sm:text-2xl font-bold text-[#0F172A] tabular-nums">
             {scheme.award}
           </p>
@@ -100,7 +100,7 @@ export function SchemeDetailPage({
             }`}
           >
             <Bookmark className={`h-4 w-4 ${saved ? 'fill-current' : ''}`} aria-hidden="true" />
-            {saved ? 'Saved' : 'Save scheme'}
+            {saved ? t('detailSaved') : t('detailSave')}
           </button>
 
           <a
@@ -109,7 +109,7 @@ export function SchemeDetailPage({
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#047857] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#065F46] transition-colors whitespace-nowrap"
           >
-            Visit official portal
+            {t('detailVisitPortal')}
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </a>
         </div>
@@ -119,7 +119,7 @@ export function SchemeDetailPage({
       <section className="mt-10">
         <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 mb-4">
           <h2 className="font-display text-xl font-bold text-[#0F172A]">
-            Eligibility criteria
+            {t('detailEligibilityHeading')}
           </h2>
           {evaluation ? (
             <span
@@ -128,10 +128,10 @@ export function SchemeDetailPage({
               }`}
             >
               {evaluation.matched
-                ? 'Your saved profile meets all listed checks'
-                : `${evaluation.gapCount} ${
-                    evaluation.gapCount === 1 ? 'criterion' : 'criteria'
-                  } not met by your saved profile`}
+                ? t('detailMeetsAll')
+                : evaluation.gapCount === 1
+                  ? t('detailNotMetCountOne')
+                  : t('detailNotMetCount', { count: evaluation.gapCount })}
             </span>
           ) : (
             <button
@@ -139,7 +139,7 @@ export function SchemeDetailPage({
               onClick={() => onNavigate('/check')}
               className="text-xs font-semibold text-[#047857] hover:underline cursor-pointer self-start"
             >
-              Check against your profile
+              {t('detailCheckProfileLink')}
             </button>
           )}
         </div>
@@ -163,22 +163,19 @@ export function SchemeDetailPage({
                   {check.passed ? (
                     <>
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      Met
+                      {t('detailMet')}
                     </>
                   ) : (
                     <>
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
-                      Not met
+                      {t('detailNotMet')}
                     </>
                   )}
                 </span>
               </div>
             ))
           ) : rules.length === 0 ? (
-            <p className="px-5 py-4 text-sm text-[#475569]">
-              Open to all eligible citizens — verify programme-specific terms on the official
-              portal.
-            </p>
+            <p className="px-5 py-4 text-sm text-[#475569]">{t('detailOpenAll')}</p>
           ) : (
             rules.map((rule) => (
               <div key={rule} className="flex items-start gap-2.5 px-5 py-3.5 text-sm text-[#334155]">
@@ -194,7 +191,7 @@ export function SchemeDetailPage({
       <div className="mt-10 grid md:grid-cols-2 gap-8 pt-8 border-t border-[#E2E8E4]">
         <section>
           <h2 className="font-display text-lg font-bold text-[#0F172A] mb-3">
-            Typical documents needed
+            {t('detailDocsHeading')}
           </h2>
           <ul className="space-y-2.5 text-sm text-[#475569]">
             {scheme.documents.map((doc) => (
@@ -211,7 +208,7 @@ export function SchemeDetailPage({
 
         <section>
           <h2 className="font-display text-lg font-bold text-[#0F172A] mb-3">
-            How to apply
+            {t('detailStepsHeading')}
           </h2>
           <ol className="space-y-3 text-sm text-[#475569]">
             {scheme.steps.map((step, index) => (
@@ -226,16 +223,12 @@ export function SchemeDetailPage({
         </section>
       </div>
 
-      <p className="mt-8 text-xs leading-relaxed text-[#64748B]">
-        Disclaimer: Eligibility rules and benefit figures are simplified summaries for quick
-        guidance. Final verification and approvals are conducted strictly by the concerned
-        ministry or state department on its official portal.
-      </p>
+      <p className="mt-8 text-xs leading-relaxed text-[#64748B]">{t('detailDisclaimer')}</p>
 
       {related.length > 0 && (
         <section className="mt-12 pt-10 border-t border-[#E2E8E4]">
           <h2 className="font-display text-xl font-bold text-[#0F172A] mb-5">
-            More in {scheme.category}
+            {t('detailRelatedHeading', { category: tOption(scheme.category) })}
           </h2>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {related.map((item) => (

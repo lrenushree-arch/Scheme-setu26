@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, Check, Copy, Edit3 } from 'lucide-react';
 import { SCHEMES } from '../data/schemes';
+import { useI18n } from '../lib/i18n';
 import { evaluateScheme, queryToProfile } from '../lib/matcher';
 import { SchemeCard } from '../components/SchemeCard';
 
@@ -19,6 +20,7 @@ export function ResultsPage({
   onToggleSave,
   onNavigate,
 }: ResultsPageProps) {
+  const { t, tOption } = useI18n();
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [sortBy, setSortBy] = useState<SortOption>('best');
   const [copied, setCopied] = useState(false);
@@ -86,18 +88,17 @@ export function ResultsPage({
     return (
       <div className="mx-auto max-w-2xl px-5 sm:px-8 py-20 text-center">
         <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0F172A]">
-          No profile details yet
+          {t('resultsEmptyTitle')}
         </h1>
         <p className="mt-3 text-sm sm:text-base text-[#475569]">
-          Answer a short set of questions so we can match you with relevant government schemes
-          and scholarships.
+          {t('resultsEmptySubtitle')}
         </p>
         <button
           type="button"
           onClick={() => onNavigate('/check')}
           className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#047857] px-6 py-3 text-sm font-semibold text-white hover:bg-[#065F46] transition-colors cursor-pointer"
         >
-          Start eligibility check
+          {t('resultsStartBtn')}
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
@@ -109,13 +110,13 @@ export function ResultsPage({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
         <div>
           <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#0F172A]">
-            Your matched schemes
+            {t('resultsTitle')}
           </h1>
           <p className="mt-2 text-sm sm:text-base text-[#475569] tabular-nums">
-            <span className="font-semibold text-[#047857]">
-              {evaluated.matched.length} eligible
-            </span>{' '}
-            out of {SCHEMES.length} programmes evaluated for your profile.
+            {t('resultsCountSummary', {
+              eligible: evaluated.matched.length,
+              total: SCHEMES.length,
+            })}
           </p>
         </div>
 
@@ -128,12 +129,12 @@ export function ResultsPage({
             {copied ? (
               <>
                 <Check className="h-4 w-4 text-[#047857]" aria-hidden="true" />
-                Link copied
+                {t('resultsLinkCopied')}
               </>
             ) : (
               <>
                 <Copy className="h-4 w-4" aria-hidden="true" />
-                Copy results link
+                {t('resultsCopyLink')}
               </>
             )}
           </button>
@@ -144,7 +145,7 @@ export function ResultsPage({
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1E293B] transition-colors cursor-pointer whitespace-nowrap"
           >
             <Edit3 className="h-4 w-4" aria-hidden="true" />
-            Edit answers
+            {t('resultsEditAnswers')}
           </button>
         </div>
       </div>
@@ -152,36 +153,46 @@ export function ResultsPage({
       {/* Active profile summary strip */}
       <dl className="mt-8 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4 border-y border-[#E2E8E4] py-4 text-sm">
         <div>
-          <dt className="text-xs text-[#64748B]">Age</dt>
+          <dt className="text-xs text-[#64748B]">{t('labelAge')}</dt>
           <dd className="mt-0.5 font-medium text-[#0F172A] tabular-nums">
             {profile.age ?? '—'}
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-[#64748B]">Gender</dt>
-          <dd className="mt-0.5 font-medium text-[#0F172A]">{profile.gender || '—'}</dd>
+          <dt className="text-xs text-[#64748B]">{t('labelGender')}</dt>
+          <dd className="mt-0.5 font-medium text-[#0F172A]">
+            {profile.gender ? tOption(profile.gender) : '—'}
+          </dd>
         </div>
         <div>
-          <dt className="text-xs text-[#64748B]">Category</dt>
-          <dd className="mt-0.5 font-medium text-[#0F172A]">{profile.category || '—'}</dd>
+          <dt className="text-xs text-[#64748B]">{t('labelSocialCategory')}</dt>
+          <dd className="mt-0.5 font-medium text-[#0F172A]">
+            {profile.category ? tOption(profile.category) : '—'}
+          </dd>
         </div>
         <div>
-          <dt className="text-xs text-[#64748B]">Income</dt>
+          <dt className="text-xs text-[#64748B]">{t('labelIncome')}</dt>
           <dd className="mt-0.5 font-medium text-[#0F172A] tabular-nums">
             {profile.income != null ? `₹${profile.income}L` : '—'}
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-[#64748B]">Education</dt>
-          <dd className="mt-0.5 font-medium text-[#0F172A] truncate">{profile.education || '—'}</dd>
+          <dt className="text-xs text-[#64748B]">{t('labelEducation')}</dt>
+          <dd className="mt-0.5 font-medium text-[#0F172A] truncate">
+            {profile.education ? tOption(profile.education) : '—'}
+          </dd>
         </div>
         <div>
-          <dt className="text-xs text-[#64748B]">Occupation</dt>
-          <dd className="mt-0.5 font-medium text-[#0F172A] truncate">{profile.occupation || '—'}</dd>
+          <dt className="text-xs text-[#64748B]">{t('labelOccupation')}</dt>
+          <dd className="mt-0.5 font-medium text-[#0F172A] truncate">
+            {profile.occupation ? tOption(profile.occupation) : '—'}
+          </dd>
         </div>
         <div>
-          <dt className="text-xs text-[#64748B]">State</dt>
-          <dd className="mt-0.5 font-medium text-[#0F172A] truncate">{profile.state}</dd>
+          <dt className="text-xs text-[#64748B]">{t('labelState')}</dt>
+          <dd className="mt-0.5 font-medium text-[#0F172A] truncate">
+            {tOption(profile.state)}
+          </dd>
         </div>
       </dl>
 
@@ -189,13 +200,13 @@ export function ResultsPage({
       <section className="mt-10">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F172A]">
-            You appear eligible for ({filteredMatched.length})
+            {t('resultsEligibleHeading', { count: filteredMatched.length })}
           </h2>
 
           {evaluated.matched.length > 1 && (
             <div className="flex items-center gap-2 text-sm">
               <label htmlFor="results-sort" className="text-[#64748B]">
-                Sort:
+                {t('resultsSortLabel')}
               </label>
               <select
                 id="results-sort"
@@ -203,9 +214,9 @@ export function ResultsPage({
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
                 className="rounded-lg border border-[#CBD5CE] bg-[#FFFFFF] px-3 py-1.5 text-sm text-[#0F172A] focus:border-[#047857] focus:outline-none"
               >
-                <option value="best">Recommended</option>
-                <option value="category">Category</option>
-                <option value="name">Name (A–Z)</option>
+                <option value="best">{t('sortBest')}</option>
+                <option value="category">{t('sortCategory')}</option>
+                <option value="name">{t('sortName')}</option>
               </select>
             </div>
           )}
@@ -224,7 +235,7 @@ export function ResultsPage({
                     : 'bg-[#EFF3F1] text-[#334155] hover:bg-[#E2E8E4]'
                 }`}
               >
-                {cat}
+                {tOption(cat)}
               </button>
             ))}
           </div>
@@ -232,16 +243,13 @@ export function ResultsPage({
 
         {filteredMatched.length === 0 ? (
           <div className="rounded-xl border border-dashed border-[#CBD5CE] bg-[#FFFFFF] p-10 text-center">
-            <p className="text-sm text-[#475569]">
-              No exact matches found for these answers. Try adjusting your income, state, or
-              priority groups, or review the near-miss list below.
-            </p>
+            <p className="text-sm text-[#475569]">{t('resultsNoMatches')}</p>
             <button
               type="button"
               onClick={() => onNavigate(`/check?${query}`)}
               className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#047857] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#065F46] cursor-pointer"
             >
-              Adjust profile
+              {t('resultsAdjustBtn')}
             </button>
           </div>
         ) : (
@@ -264,12 +272,9 @@ export function ResultsPage({
       {sortedIneligible.length > 0 && (
         <section className="mt-14 pt-10 border-t border-[#E2E8E4]">
           <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F172A]">
-            Other schemes and why they did not match ({sortedIneligible.length})
+            {t('resultsOtherHeading', { count: sortedIneligible.length })}
           </h2>
-          <p className="mt-1.5 text-sm text-[#475569]">
-            Ordered by fewest unmet criteria so you can quickly spot programmes that may apply
-            to another household member or future stage.
-          </p>
+          <p className="mt-1.5 text-sm text-[#475569]">{t('resultsOtherSubtitle')}</p>
 
           <div className="mt-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {sortedIneligible.map(({ scheme, reasons }) => (

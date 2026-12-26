@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { ApiError, signupAccount, type AuthUser } from '../lib/api';
+import { useI18n } from '../lib/i18n';
 import {
   validateEmail,
   validateFullName,
@@ -15,6 +16,7 @@ interface SignupPageProps {
 }
 
 export function SignupPage({ redirectTo, onAuthenticated, onNavigate }: SignupPageProps) {
+  const { t, tError } = useI18n();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -63,7 +65,7 @@ export function SignupPage({ redirectTo, onAuthenticated, onNavigate }: SignupPa
         setFieldErrors(err.fieldErrors);
         setFormError(err.message);
       } else {
-        setFormError('Unable to create your account right now. Please try again.');
+        setFormError(t('errUnableSignup'));
       }
     } finally {
       setSubmitting(false);
@@ -75,11 +77,9 @@ export function SignupPage({ redirectTo, onAuthenticated, onNavigate }: SignupPa
       <div className="rounded-xl border border-[#E2E8E4] bg-[#FFFFFF] p-6 sm:p-8">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-[#0F172A]">
-            Create your account
+            {t('signupTitle')}
           </h1>
-          <p className="mt-1.5 text-sm text-[#475569]">
-            Save shortlisted schemes and keep your eligibility checks accessible across visits.
-          </p>
+          <p className="mt-1.5 text-sm text-[#475569]">{t('signupSubtitle')}</p>
         </div>
 
         <form noValidate onSubmit={handleSubmit} className="mt-6 space-y-5">
@@ -88,7 +88,7 @@ export function SignupPage({ redirectTo, onAuthenticated, onNavigate }: SignupPa
               htmlFor="signup-name"
               className="block text-sm font-semibold text-[#0F172A] mb-1.5"
             >
-              Full name
+              {t('labelFullName')}
             </label>
             <input
               id="signup-name"
@@ -100,7 +100,7 @@ export function SignupPage({ redirectTo, onAuthenticated, onNavigate }: SignupPa
                 setFieldErrors((prev) => ({ ...prev, fullName: '' }));
                 setFormError(null);
               }}
-              placeholder="e.g. Priya Sharma"
+              placeholder={t('placeholderFullName')}
               className={`w-full rounded-lg border bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none ${
                 fieldErrors.fullName
                   ? 'border-[#DC2626] focus:border-[#DC2626]'
@@ -109,7 +109,7 @@ export function SignupPage({ redirectTo, onAuthenticated, onNavigate }: SignupPa
             />
             {fieldErrors.fullName && (
               <p role="alert" className="mt-1.5 text-xs font-medium text-[#B91C1C]">
-                {fieldErrors.fullName}
+                {tError(fieldErrors.fullName)}
               </p>
             )}
           </div>
@@ -119,7 +119,7 @@ export function SignupPage({ redirectTo, onAuthenticated, onNavigate }: SignupPa
               htmlFor="signup-email"
               className="block text-sm font-semibold text-[#0F172A] mb-1.5"
             >
-              Email address
+              {t('labelEmail')}
             </label>
             <input
               id="signup-email"
@@ -131,7 +131,7 @@ export function SignupPage({ redirectTo, onAuthenticated, onNavigate }: SignupPa
                 setFieldErrors((prev) => ({ ...prev, email: '' }));
                 setFormError(null);
               }}
-              placeholder="you@example.com"
+              placeholder={t('placeholderEmail')}
               className={`w-full rounded-lg border bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none ${
                 fieldErrors.email
                   ? 'border-[#DC2626] focus:border-[#DC2626]'
@@ -140,7 +140,7 @@ export function SignupPage({ redirectTo, onAuthenticated, onNavigate }: SignupPa
             />
             {fieldErrors.email && (
               <p role="alert" className="mt-1.5 text-xs font-medium text-[#B91C1C]">
-                {fieldErrors.email}
+                {tError(fieldErrors.email)}
               </p>
             )}
           </div>
@@ -150,7 +150,7 @@ export function SignupPage({ redirectTo, onAuthenticated, onNavigate }: SignupPa
               htmlFor="signup-password"
               className="block text-sm font-semibold text-[#0F172A] mb-1.5"
             >
-              Password
+              {t('labelPassword')}
             </label>
             <div className="relative">
               <input
@@ -163,7 +163,7 @@ export function SignupPage({ redirectTo, onAuthenticated, onNavigate }: SignupPa
                   setFieldErrors((prev) => ({ ...prev, password: '', confirmPassword: '' }));
                   setFormError(null);
                 }}
-                placeholder="At least 8 characters"
+                placeholder={t('placeholderNewPassword')}
                 className={`w-full rounded-lg border bg-[#FFFFFF] pl-3.5 pr-11 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none ${
                   fieldErrors.password
                     ? 'border-[#DC2626] focus:border-[#DC2626]'
@@ -172,7 +172,7 @@ export function SignupPage({ redirectTo, onAuthenticated, onNavigate }: SignupPa
               />
               <button
                 type="button"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-label={showPassword ? t('hidePassword') : t('showPassword')}
                 onClick={() => setShowPassword((prev) => !prev)}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1.5 text-[#64748B] hover:text-[#0F172A] cursor-pointer"
               >
@@ -181,7 +181,7 @@ export function SignupPage({ redirectTo, onAuthenticated, onNavigate }: SignupPa
             </div>
             {fieldErrors.password && (
               <p role="alert" className="mt-1.5 text-xs font-medium text-[#B91C1C]">
-                {fieldErrors.password}
+                {tError(fieldErrors.password)}
               </p>
             )}
           </div>
@@ -191,7 +191,7 @@ export function SignupPage({ redirectTo, onAuthenticated, onNavigate }: SignupPa
               htmlFor="signup-confirm-password"
               className="block text-sm font-semibold text-[#0F172A] mb-1.5"
             >
-              Confirm password
+              {t('labelConfirmPassword')}
             </label>
             <input
               id="signup-confirm-password"
@@ -203,7 +203,7 @@ export function SignupPage({ redirectTo, onAuthenticated, onNavigate }: SignupPa
                 setFieldErrors((prev) => ({ ...prev, confirmPassword: '' }));
                 setFormError(null);
               }}
-              placeholder="Re-enter your password"
+              placeholder={t('placeholderConfirmNewPassword')}
               className={`w-full rounded-lg border bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none ${
                 fieldErrors.confirmPassword
                   ? 'border-[#DC2626] focus:border-[#DC2626]'
@@ -212,14 +212,14 @@ export function SignupPage({ redirectTo, onAuthenticated, onNavigate }: SignupPa
             />
             {fieldErrors.confirmPassword && (
               <p role="alert" className="mt-1.5 text-xs font-medium text-[#B91C1C]">
-                {fieldErrors.confirmPassword}
+                {tError(fieldErrors.confirmPassword)}
               </p>
             )}
           </div>
 
           {formError && (
             <p role="alert" className="text-sm font-medium text-[#B91C1C]">
-              {formError}
+              {tError(formError)}
             </p>
           )}
 
@@ -228,12 +228,12 @@ export function SignupPage({ redirectTo, onAuthenticated, onNavigate }: SignupPa
             disabled={submitting}
             className="w-full rounded-lg bg-[#047857] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#065F46] disabled:opacity-60 transition-colors cursor-pointer"
           >
-            {submitting ? 'Creating account…' : 'Create account'}
+            {submitting ? t('btnCreatingAccount') : t('btnCreateAccount')}
           </button>
         </form>
 
         <p className="mt-6 pt-5 border-t border-[#EFF3F1] text-center text-sm text-[#475569]">
-          Already have an account?{' '}
+          {t('signupHaveAccount')}{' '}
           <a
             href={`#/login${redirectTo ? `?redirect=${encodeURIComponent(redirectTo)}` : ''}`}
             onClick={(e) => {
@@ -244,7 +244,7 @@ export function SignupPage({ redirectTo, onAuthenticated, onNavigate }: SignupPa
             }}
             className="font-semibold text-[#047857] hover:underline"
           >
-            Log in
+            {t('btnLogin')}
           </a>
         </p>
       </div>
