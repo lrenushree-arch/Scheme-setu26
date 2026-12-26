@@ -1,22 +1,23 @@
 import { ArrowRight } from 'lucide-react';
 import { SCHEMES } from '../data/schemes';
-import { SCHEME_CATEGORIES } from '../types/scheme';
+import { SCHEME_CATEGORIES, type Scheme } from '../types/scheme';
 import { useI18n } from '../lib/i18n';
 import { MediaImage } from '../components/MediaImage';
 import { SchemeCard } from '../components/SchemeCard';
 
 interface HomePageProps {
+  schemes?: Scheme[];
   savedIds: string[];
   onToggleSave: (id: string) => void;
   onNavigate: (to: string) => void;
 }
 
-export function HomePage({ savedIds, onToggleSave, onNavigate }: HomePageProps) {
+export function HomePage({ schemes = SCHEMES, savedIds, onToggleSave, onNavigate }: HomePageProps) {
   const { t } = useI18n();
-  const featured = SCHEMES.filter((s) => s.featured);
+  const featured = schemes.filter((s) => s.featured);
   const categoryCount = SCHEME_CATEGORIES.length - 1;
-  const centralCount = SCHEMES.filter((s) => s.level === 'Central').length;
-  const stateCount = SCHEMES.filter((s) => s.level === 'State').length;
+  const centralCount = schemes.filter((s) => s.level === 'Central').length;
+  const stateCount = schemes.filter((s) => s.level === 'State').length;
 
   const steps = [
     { number: '01', title: t('homeStep1Title'), description: t('homeStep1Body') },
@@ -77,7 +78,7 @@ export function HomePage({ savedIds, onToggleSave, onNavigate }: HomePageProps) 
           <div className="mt-12 pt-8 border-t border-[#E2E8E4] grid grid-cols-2 lg:grid-cols-4 gap-6">
             <div>
               <p className="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] tabular-nums">
-                {SCHEMES.length}
+                {schemes.length}
               </p>
               <p className="mt-1 text-sm text-[#475569]">{t('homeStatIndexed')}</p>
             </div>
@@ -117,7 +118,7 @@ export function HomePage({ savedIds, onToggleSave, onNavigate }: HomePageProps) 
             onClick={() => onNavigate('/schemes')}
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#047857] hover:text-[#065F46] hover:underline self-start sm:self-auto whitespace-nowrap cursor-pointer"
           >
-            {t('homeViewAll', { count: SCHEMES.length })}
+            {t('homeViewAll', { count: schemes.length })}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>

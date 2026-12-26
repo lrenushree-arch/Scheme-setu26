@@ -6,6 +6,12 @@ export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_SHORT_ERROR = `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`;
 export const PASSWORD_MISMATCH_ERROR = 'Passwords do not match.';
 export const FULL_NAME_ERROR = 'Please enter your full name.';
+export const MARKS_PERCENT_ERROR = 'Percentage must be between 0 and 100.';
+export const CGPA_ERROR = 'CGPA must be between 0 and 10.';
+
+export function cgpaToPercent(cgpa: number): number {
+  return Math.min(100, Number((cgpa * 9.5).toFixed(2)));
+}
 
 export interface ValidationResult<T = number> {
   valid: boolean;
@@ -114,4 +120,38 @@ export function validatePasswordConfirmation(
     return { valid: false, error: PASSWORD_MISMATCH_ERROR };
   }
   return { valid: true, value: confirmPassword };
+}
+
+/**
+ * Validates qualifying exam percentage.
+ * - Accepts finite numbers from 0 to 100 inclusive (decimals allowed).
+ * - Rejects values < 0, > 100, or non-numeric input.
+ */
+export function validateMarksPercent(raw: string | number | null | undefined): ValidationResult<number> {
+  const str = String(raw ?? '').trim();
+  if (str === '' || !/^-?\d+(?:\.\d+)?$/.test(str)) {
+    return { valid: false, error: MARKS_PERCENT_ERROR };
+  }
+  const num = Number(str);
+  if (!Number.isFinite(num) || num < 0 || num > 100) {
+    return { valid: false, error: MARKS_PERCENT_ERROR };
+  }
+  return { valid: true, value: num };
+}
+
+/**
+ * Validates qualifying exam CGPA on a 10-point scale.
+ * - Accepts finite numbers from 0 to 10 inclusive (decimals allowed).
+ * - Rejects values < 0, > 10, or non-numeric input.
+ */
+export function validateCgpa(raw: string | number | null | undefined): ValidationResult<number> {
+  const str = String(raw ?? '').trim();
+  if (str === '' || !/^-?\d+(?:\.\d+)?$/.test(str)) {
+    return { valid: false, error: CGPA_ERROR };
+  }
+  const num = Number(str);
+  if (!Number.isFinite(num) || num < 0 || num > 10) {
+    return { valid: false, error: CGPA_ERROR };
+  }
+  return { valid: true, value: num };
 }

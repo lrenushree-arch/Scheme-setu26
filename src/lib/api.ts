@@ -1,10 +1,59 @@
+import type { Scheme } from '../types/scheme';
+
 export interface AuthUser {
   id: string;
   fullName: string;
   email: string;
+  role: 'user' | 'admin';
   createdAt: string;
   savedSchemeIds: string[];
   lastProfileQuery: string;
+}
+
+export type FeedbackCategory = 'General' | 'Scheme Info' | 'Bug Report' | 'Feature Request';
+export type FeedbackStatus = 'new' | 'reviewed' | 'resolved';
+
+export interface AdminFeedbackItem {
+  id: string;
+  userId: string | null;
+  name: string;
+  email: string;
+  category: FeedbackCategory;
+  rating: number;
+  message: string;
+  status: FeedbackStatus;
+  adminNote: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminUserItem {
+  id: string;
+  fullName: string;
+  email: string;
+  role: 'user' | 'admin';
+  createdAt: string;
+  savedCount: number;
+}
+
+export interface AdminOverview {
+  stats: {
+    totalUsers: number;
+    totalSchemes: number;
+    totalFeedback: number;
+    openFeedback: number;
+    avgRating: number;
+  };
+  users: AdminUserItem[];
+  feedback: AdminFeedbackItem[];
+  schemes: Scheme[];
+}
+
+export interface AdminStatus {
+  envConfigured: boolean;
+  needsBootstrap: boolean;
+  isAdmin: boolean;
+  user: AuthUser | null;
 }
 
 export interface ApiErrorPayload {
@@ -51,6 +100,11 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   }
 
   return data;
+}
+
+export async function fetchSchemesApi(): Promise<Scheme[]> {
+  const data = await request<{ schemes: Scheme[] }>('/api/schemes');
+  return data.schemes;
 }
 
 export async function fetchCurrentUser(): Promise<AuthUser | null> {
@@ -144,5 +198,108 @@ export async function submitEligibilityCheckApi(payload: {
   return request('/api/eligibility/check', {
     method: 'POST',
     body: JSON.stringify(payload),
+  });
+}
+
+export async function submitFeedbackApi(payload: {
+  name: string;
+  email: string;
+  category: FeedbackCategory;
+  rating: number;
+  message: string;
+}): Promise<{ ok: boolean }> {
+  return request('/api/feedback', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchAdminStatus(): Promise<AdminStatus> {
+  return request<AdminStatus>('/api/admin/status');
+}
+
+export async function bootstrapAdminAccount(payload: {
+  fullName: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+}): Promise<AuthUser> {
+  const data = await request<{ user: AuthUser }>('/api/admin/bootstrap', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return data.user;
+}
+
+export async function loginAdminAccount(payload: {
+  email: string;
+  password: string;
+}): Promise<AuthUser> {
+  const data = await request<{ user: AuthUser }>('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return data.user;
+}
+
+export async function fetchAdminOverview(): Promise<AdminOverview> {
+  return request<AdminOverview>('/api/admin/overview');
+}
+
+export async function updateFeedbackStatusApi(
+  id: string,
+  payload: { status?: FeedbackStatus; adminNote?: string },
+): Promise<AdminFeedbackItem> {
+  const data = await request<{ feedback: AdminFeedbackItem }>(
+    `/api/admin/feedback/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+  );
+  return data.feedback;
+}
+
+export async function deleteFeedbackApi(id: string): Promise<void> {
+  await request<{ ok: boolean }>(`/api/admin/feedback/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function updateUserRoleApi(
+  id: string,
+  role: 'user' | 'admin',
+): Promise<AuthUser> {
+  const data = await request<{ user: AuthUser }>(
+    `/api/admin/users/${encodeURIComponent(id)}/role`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    },
+  );
+  return data.user;
+}
+
+export async function createSchemeApi(payload: {
+  name: string;
+  ministry: string;
+  category: string;
+  level: 'Central' | 'State';
+  award: string;
+  summary: string;
+  link: string;
+  max_income?: string;
+  min_age?: string;
+}): Promise<Scheme> {
+  const data = await request<{ scheme: Scheme }>('/api/admin/schemes', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return data.scheme;
+}
+
+export async function deleteSchemeApi(id: string): Promise<void> {
+  await request<{ ok: boolean }>(`/api/admin/schemes/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
   });
 }

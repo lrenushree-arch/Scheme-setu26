@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Bookmark, Search, X } from 'lucide-react';
+import { EDUCATION_INFO_BY_SCHEME_ID } from '../data/educationInfo';
 import { SCHEMES } from '../data/schemes';
-import { INDIAN_STATES, SCHEME_CATEGORIES } from '../types/scheme';
+import { INDIAN_STATES, SCHEME_CATEGORIES, type Scheme } from '../types/scheme';
 import { useI18n } from '../lib/i18n';
 import { SchemeCard } from '../components/SchemeCard';
 
 interface BrowsePageProps {
+  schemes?: Scheme[];
   query: string;
   savedIds: string[];
   onToggleSave: (id: string) => void;
@@ -13,6 +15,7 @@ interface BrowsePageProps {
 }
 
 export function BrowsePage({
+  schemes = SCHEMES,
   query,
   savedIds,
   onToggleSave,
@@ -40,7 +43,7 @@ export function BrowsePage({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return SCHEMES.filter((scheme) => {
+    return schemes.filter((scheme) => {
       if (onlySaved && !savedIds.includes(scheme.id)) return false;
       if (category !== 'All' && scheme.category !== category) return false;
       if (levelFilter !== 'All' && scheme.level !== levelFilter) return false;
@@ -60,7 +63,7 @@ export function BrowsePage({
         scheme.category.toLowerCase().includes(q)
       );
     });
-  }, [search, category, levelFilter, stateFilter, onlySaved, savedIds]);
+  }, [schemes, search, category, levelFilter, stateFilter, onlySaved, savedIds]);
 
   const resetFilters = () => {
     setSearch('');
@@ -78,7 +81,7 @@ export function BrowsePage({
             {t('browseTitle')}
           </h1>
           <p className="mt-2 text-sm sm:text-base text-[#475569] tabular-nums">
-            {t('browseSubtitle', { count: SCHEMES.length })}
+            {t('browseSubtitle', { count: schemes.length })}
           </p>
         </div>
 
@@ -223,17 +226,80 @@ export function BrowsePage({
           </button>
         </div>
       ) : (
-        <div className="mt-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filtered.map((scheme) => (
-            <SchemeCard
-              key={scheme.id}
-              scheme={scheme}
-              saved={savedIds.includes(scheme.id)}
-              onToggleSave={onToggleSave}
-              onOpen={(id) => onNavigate(`/schemes/${id}`)}
-            />
-          ))}
-        </div>
+        <>
+          {category === 'Education' && (
+            <div className="mt-6 rounded-xl border border-[#E2E8E4] bg-[#FFFFFF] overflow-hidden">
+              <div className="border-b border-[#E2E8E4] bg-[#F7F9F8] px-5 py-3">
+                <h2 className="font-display text-sm font-bold text-[#0F172A]">
+                  Quick Academic &amp; Scholarship Comparison
+                </h2>
+                <p className="text-xs text-[#64748B]">
+                  Select any row to view full streams, benefit breakdown, renewal rules, and official portal details.
+                </p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-[#E2E8E4] text-[#475569] font-semibold">
+                      <th className="py-2.5 px-4">Scheme</th>
+                      <th className="py-2.5 px-4">Course levels</th>
+                      <th className="py-2.5 px-4">Minimum marks</th>
+                      <th className="py-2.5 px-4">Income cap</th>
+                      <th className="py-2.5 px-4">Key benefit</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EFF3F1]">
+                    {filtered
+                      .filter((s) => Boolean(s.educationInfo ?? EDUCATION_INFO_BY_SCHEME_ID[s.id]))
+                      .map((s) => {
+                        const info = s.educationInfo ?? EDUCATION_INFO_BY_SCHEME_ID[s.id]!;
+                        return (
+                          <tr
+                            key={s.id}
+                            onClick={() => onNavigate(`/schemes/${s.id}`)}
+                            className="hover:bg-[#F7F9F8] cursor-pointer transition-colors"
+                          >
+                            <td className="py-3 px-4 font-semibold text-[#0F172A] min-w-[200px]">
+                              {s.name}
+                            </td>
+                            <td className="py-3 px-4 text-[#334155] min-w-[160px]">
+                              {info.courseLevels[0]}
+                              {info.courseLevels.length > 1
+                                ? ` + ${info.courseLevels.length - 1} more`
+                                : ''}
+                            </td>
+                            <td className="py-3 px-4 text-[#334155] min-w-[180px]">
+                              {info.minAcademicScore}
+                            </td>
+                            <td className="py-3 px-4 text-[#334155] tabular-nums whitespace-nowrap">
+                              {s.eligibility.max_income != null
+                                ? `≤ ₹${s.eligibility.max_income} lakh`
+                                : 'No cap'}
+                            </td>
+                            <td className="py-3 px-4 font-medium text-[#047857] tabular-nums min-w-[150px]">
+                              {s.award}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          <div className="mt-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {filtered.map((scheme) => (
+              <SchemeCard
+                key={scheme.id}
+                scheme={scheme}
+                saved={savedIds.includes(scheme.id)}
+                onToggleSave={onToggleSave}
+                onOpen={(id) => onNavigate(`/schemes/${id}`)}
+              />
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

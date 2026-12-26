@@ -13,8 +13,8 @@ import {
   validatePasswordConfirmation,
 } from './src/lib/validation.ts';
 import { evaluateScheme } from './src/lib/matcher.ts';
-import { SCHEMES } from './src/data/schemes.ts';
-import type { UserProfile } from './src/types/scheme.ts';
+import { SCHEMES as DEFAULT_SCHEMES } from './src/data/schemes.ts';
+import type { Scheme, SchemeCategory, UserProfile } from './src/types/scheme.ts';
 
 dotenv.config();
 
@@ -28,10 +28,37 @@ const RESET_TOKEN_TTL_MS = 15 * 60 * 1000; // 15 minutes
 const STORE_DIR = path.resolve(__dirname, 'data');
 const STORE_FILE = path.join(STORE_DIR, 'store.json');
 
+const FEEDBACK_CATEGORIES = [
+  'General',
+  'Scheme Info',
+  'Bug Report',
+  'Feature Request',
+] as const;
+const FEEDBACK_STATUSES = ['new', 'reviewed', 'resolved'] as const;
+const VALID_SCHEME_CATEGORIES = new Set<string>([
+  'Education',
+  'Agriculture',
+  'Business',
+  'Housing',
+  'Health',
+  'Skill',
+  'Welfare',
+  'Pension',
+  'Insurance',
+  'Savings',
+  'Maternity',
+  'Banking',
+]);
+
+type UserRole = 'user' | 'admin';
+type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];
+type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
+
 interface StoredUser {
   id: string;
   fullName: string;
   email: string;
+  role: UserRole;
   passwordHash: string; // `${saltHex}:${scryptHashHex}`
   createdAt: string;
   savedSchemeIds: string[];
@@ -52,31 +79,84 @@ interface StoredResetToken {
   used: boolean;
 }
 
+interface StoredFeedback {
+  id: string;
+  userId: string | null;
+  name: string;
+  email: string;
+  category: FeedbackCategory;
+  rating: number;
+  message: string;
+  status: FeedbackStatus;
+  adminNote: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 interface DataStore {
   users: StoredUser[];
   sessions: StoredSession[];
   resetTokens: StoredResetToken[];
+  feedback: StoredFeedback[];
+  schemes: Scheme[];
+}
+
+function cloneDefaultSchemes(): Scheme[] {
+  return JSON.parse(JSON.stringify(DEFAULT_SCHEMES)) as Scheme[];
 }
 
 function emptyStore(): DataStore {
-  return { users: [], sessions: [], resetTokens: [] };
+  return {
+    users: [],
+    sessions: [],
+    resetTokens: [],
+    feedback: [],
+    schemes: cloneDefaultSchemes(),
+  };
+}
+
+const STORE_BACKUP_FILE = path.join(STORE_DIR, 'store.backup.json');
+
+function parseStoreFile(filePath: string): DataStore {
+  const raw = fs.readFileSync(filePath, 'utf8');
+  const parsed = JSON.parse(raw) as Partial<DataStore>;
+  const users = Array.isArray(parsed.users)
+    ? parsed.users.map((u) => ({
+        ...u,
+        role: u.role === 'admin' ? ('admin' as const) : ('user' as const),
+        savedSchemeIds: Array.isArray(u.savedSchemeIds) ? u.savedSchemeIds : [],
+        lastProfileQuery: typeof u.lastProfileQuery === 'string' ? u.lastProfileQuery : '',
+      }))
+    : [];
+  const schemes =
+    Array.isArray(parsed.schemes) && parsed.schemes.length > 0
+      ? parsed.schemes
+      : cloneDefaultSchemes();
+  return {
+    users,
+    sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+    resetTokens: Array.isArray(parsed.resetTokens) ? parsed.resetTokens : [],
+    feedback: Array.isArray(parsed.feedback) ? parsed.feedback : [],
+    schemes,
+  };
 }
 
 function loadStore(): DataStore {
-  try {
-    if (!fs.existsSync(STORE_FILE)) {
-      return emptyStore();
+  if (fs.existsSync(STORE_FILE)) {
+    try {
+      return parseStoreFile(STORE_FILE);
+    } catch (err) {
+      console.error('Failed to read store.json, checking backup:', err);
     }
-    const raw = fs.readFileSync(STORE_FILE, 'utf8');
-    const parsed = JSON.parse(raw) as Partial<DataStore>;
-    return {
-      users: Array.isArray(parsed.users) ? parsed.users : [],
-      sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
-      resetTokens: Array.isArray(parsed.resetTokens) ? parsed.resetTokens : [],
-    };
-  } catch {
-    return emptyStore();
   }
+  if (fs.existsSync(STORE_BACKUP_FILE)) {
+    try {
+      return parseStoreFile(STORE_BACKUP_FILE);
+    } catch (err) {
+      console.error('Failed to read store.backup.json:', err);
+    }
+  }
+  return emptyStore();
 }
 
 function persistStore(store: DataStore): void {
@@ -86,12 +166,33 @@ function persistStore(store: DataStore): void {
   const now = Date.now();
   store.sessions = store.sessions.filter((s) => s.expiresAt > now);
   store.resetTokens = store.resetTokens.filter((r) => !r.used && r.expiresAt > now);
+  const serialized = JSON.stringify(store, null, 2);
+  if (fs.existsSync(STORE_FILE)) {
+    try {
+      // Keep the last known-good store.json intact before replacing it
+      const currentRaw = fs.readFileSync(STORE_FILE, 'utf8');
+      JSON.parse(currentRaw);
+      const backupTmp = `${STORE_BACKUP_FILE}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+      fs.writeFileSync(backupTmp, currentRaw, { encoding: 'utf8', mode: 0o600 });
+      fs.renameSync(backupTmp, STORE_BACKUP_FILE);
+    } catch {
+      // Do not overwrite an existing good backup with corrupt data
+    }
+  }
   const tmpFile = `${STORE_FILE}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(store, null, 2), { encoding: 'utf8', mode: 0o600 });
+  fs.writeFileSync(tmpFile, serialized, { encoding: 'utf8', mode: 0o600 });
   fs.renameSync(tmpFile, STORE_FILE);
 }
 
 const store: DataStore = loadStore();
+
+function getEnvAdminPassword(): string {
+  return String(process.env.ADMIN_PASSWORD ?? '').trim();
+}
+
+function getEnvAdminEmail(): string {
+  return String(process.env.ADMIN_EMAIL ?? '').trim().toLowerCase() || 'admin@schemesetu.local';
+}
 
 function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -108,6 +209,12 @@ function verifyPassword(password: string, storedHash: string): boolean {
   const derivedBuf = crypto.scryptSync(password, salt, keyBuf.length);
   if (keyBuf.length !== derivedBuf.length) return false;
   return crypto.timingSafeEqual(keyBuf, derivedBuf);
+}
+
+function safeEqualStrings(a: string, b: string): boolean {
+  const aHash = crypto.createHash('sha256').update(a).digest();
+  const bHash = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(aHash, bHash);
 }
 
 function sha256(input: string): string {
@@ -172,10 +279,27 @@ function publicUser(user: StoredUser) {
     id: user.id,
     fullName: user.fullName,
     email: user.email,
+    role: user.role,
     createdAt: user.createdAt,
     savedSchemeIds: user.savedSchemeIds,
     lastProfileQuery: user.lastProfileQuery,
   };
+}
+
+function sanitizeText(raw: unknown, maxLen: number): string {
+  return String(raw ?? '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function isSafeHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
 }
 
 function verifySameOrigin(req: Request, res: Response, next: NextFunction): void {
@@ -186,7 +310,6 @@ function verifySameOrigin(req: Request, res: Response, next: NextFunction): void
   const origin = req.headers.origin;
   const xRequestedWith = req.headers['x-requested-with'];
   if (!origin) {
-    // Allow non-browser test clients / curl when explicit header isn't needed or same-origin fetch
     next();
     return;
   }
@@ -245,6 +368,19 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): voi
   next();
 }
 
+function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction): void {
+  const user = resolveSession(req);
+  if (!user) {
+    res.status(401).json({ error: 'Admin authentication required.' });
+    return;
+  }
+  if (user.role !== 'admin') {
+    res.status(403).json({ error: 'Admin access required.' });
+    return;
+  }
+  next();
+}
+
 function issueSession(user: StoredUser, req: Request, res: Response): void {
   const rawToken = crypto.randomBytes(32).toString('hex');
   const now = Date.now();
@@ -258,16 +394,95 @@ function issueSession(user: StoredUser, req: Request, res: Response): void {
   setSessionCookie(req, res, rawToken);
 }
 
-const VALID_SCHEME_IDS = new Set(SCHEMES.map((s) => s.id));
-
 const app = express();
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '64kb' }));
+app.use(express.json({ limit: '128kb' }));
 app.use('/api', verifySameOrigin);
 
 // Health check
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
+});
+
+// Public schemes catalog (includes newly added verified default schemes without overwriting saved store)
+app.get('/api/schemes', (_req, res) => {
+  const existingIds = new Set(store.schemes.map((s) => s.id));
+  const merged = [
+    ...store.schemes,
+    ...DEFAULT_SCHEMES.filter((s) => !existingIds.has(s.id)),
+  ];
+  res.json({ schemes: merged });
+});
+
+// Public / authenticated feedback submission
+app.post('/api/feedback', (req: AuthedRequest, res: Response) => {
+  const sessionUser = resolveSession(req);
+
+  const rawRating = Number(req.body?.rating);
+  const category = String(req.body?.category ?? '').trim();
+  const message = sanitizeText(req.body?.message, 1500);
+  const rawName = sanitizeText(req.body?.name, 100);
+  const rawEmail = sanitizeText(req.body?.email, 254);
+
+  const fieldErrors: Record<string, string> = {};
+
+  if (!Number.isInteger(rawRating) || rawRating < 1 || rawRating > 5) {
+    fieldErrors.rating = 'Please select a rating between 1 and 5.';
+  }
+
+  if (!(FEEDBACK_CATEGORIES as readonly string[]).includes(category)) {
+    fieldErrors.category = 'Please choose a feedback category.';
+  }
+
+  if (message.length < 10) {
+    fieldErrors.message = 'Please enter at least 10 characters in your message.';
+  }
+
+  let emailValue = sessionUser?.email ?? '';
+  if (rawEmail) {
+    const emailCheck = validateEmail(rawEmail);
+    if (!emailCheck.valid) {
+      fieldErrors.email = emailCheck.error!;
+    } else {
+      emailValue = emailCheck.value!;
+    }
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    res.status(400).json({
+      error: Object.values(fieldErrors)[0],
+      fieldErrors,
+    });
+    return;
+  }
+
+  const now = new Date().toISOString();
+  const entry: StoredFeedback = {
+    id: crypto.randomUUID(),
+    userId: sessionUser?.id ?? null,
+    name: rawName || sessionUser?.fullName || 'Anonymous',
+    email: emailValue,
+    category: category as FeedbackCategory,
+    rating: rawRating,
+    message,
+    status: 'new',
+    adminNote: '',
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  store.feedback.unshift(entry);
+  persistStore(store);
+
+  res.status(201).json({
+    ok: true,
+    feedback: {
+      id: entry.id,
+      category: entry.category,
+      rating: entry.rating,
+      createdAt: entry.createdAt,
+    },
+  });
 });
 
 // Get active session
@@ -320,6 +535,7 @@ app.post('/api/auth/signup', (req: Request, res: Response) => {
     id: crypto.randomUUID(),
     fullName: nameCheck.value!,
     email,
+    role: 'user',
     passwordHash: hashPassword(passwordCheck.value!),
     createdAt: new Date().toISOString(),
     savedSchemeIds: [],
@@ -386,7 +602,6 @@ app.post('/api/auth/forgot-password', (req: Request, res: Response) => {
   let previewResetToken: string | undefined;
 
   if (user) {
-    // Invalidate previous tokens for this user
     store.resetTokens = store.resetTokens.filter((t) => t.userId !== user.id);
     const rawCode = crypto.randomBytes(4).toString('hex').toUpperCase();
     store.resetTokens.push({
@@ -396,8 +611,6 @@ app.post('/api/auth/forgot-password', (req: Request, res: Response) => {
       used: false,
     });
     persistStore(store);
-    // No SMTP server is configured in the container, so expose the one-time reset code
-    // only in non-production preview mode so users can complete the reset flow end-to-end.
     if (!isProduction) {
       previewResetToken = rawCode;
     }
@@ -455,7 +668,6 @@ app.post('/api/auth/reset-password', (req: Request, res: Response) => {
 
   resetEntry.used = true;
   user.passwordHash = hashPassword(passwordCheck.value!);
-  // Revoke existing sessions so user signs in fresh with the new password
   store.sessions = store.sessions.filter((s) => s.userId !== user.id);
   persistStore(store);
 
@@ -465,7 +677,8 @@ app.post('/api/auth/reset-password', (req: Request, res: Response) => {
 // Toggle saved scheme (protected)
 app.post('/api/user/saved-schemes/toggle', requireAuth, (req: AuthedRequest, res: Response) => {
   const schemeId = String(req.body?.schemeId ?? '').trim();
-  if (!VALID_SCHEME_IDS.has(schemeId)) {
+  const exists = store.schemes.some((s) => s.id === schemeId);
+  if (!exists) {
     res.status(400).json({ error: 'Invalid scheme identifier.' });
     return;
   }
@@ -481,8 +694,8 @@ app.post('/api/user/saved-schemes/toggle', requireAuth, (req: AuthedRequest, res
   res.json({ savedSchemeIds: user.savedSchemeIds });
 });
 
-// Backend-validated eligibility check endpoint (protected)
-app.post('/api/eligibility/check', requireAuth, (req: AuthedRequest, res: Response) => {
+// Backend-validated eligibility check endpoint (works with Firebase Auth client persistence)
+app.post('/api/eligibility/check', (req: AuthedRequest, res: Response) => {
   const ageCheck = validateAge(req.body?.age);
   const incomeCheck = validateIncome(req.body?.income);
 
@@ -526,7 +739,7 @@ app.post('/api/eligibility/check', requireAuth, (req: AuthedRequest, res: Respon
   };
 
   const matchedIds: string[] = [];
-  for (const scheme of SCHEMES) {
+  for (const scheme of store.schemes) {
     if (evaluateScheme(scheme, profile).matched) {
       matchedIds.push(scheme.id);
     }
@@ -546,17 +759,332 @@ app.post('/api/eligibility/check', requireAuth, (req: AuthedRequest, res: Respon
   }
 
   const query = params.toString();
-  const user = req.authUser!;
-  user.lastProfileQuery = query;
-  persistStore(store);
+  const legacyUser = resolveSession(req);
+  if (legacyUser) {
+    legacyUser.lastProfileQuery = query;
+    persistStore(store);
+  }
 
   res.json({
     ok: true,
     query,
     matchedCount: matchedIds.length,
-    totalCount: SCHEMES.length,
+    totalCount: store.schemes.length,
     profile,
   });
+});
+
+// ========================
+// ADMIN ROUTES
+// ========================
+
+app.get('/api/admin/status', (req: AuthedRequest, res: Response) => {
+  const user = resolveSession(req);
+  const envConfigured = Boolean(getEnvAdminPassword());
+  const hasDbAdmin = store.users.some((u) => u.role === 'admin');
+  const needsBootstrap = !envConfigured && !hasDbAdmin;
+
+  res.json({
+    envConfigured,
+    needsBootstrap,
+    isAdmin: user?.role === 'admin',
+    user: user ? publicUser(user) : null,
+  });
+});
+
+// One-time admin bootstrap when ADMIN_PASSWORD env is unset and no admin exists yet
+app.post('/api/admin/bootstrap', (req: AuthedRequest, res: Response) => {
+  const envPassword = getEnvAdminPassword();
+  const hasDbAdmin = store.users.some((u) => u.role === 'admin');
+  if (envPassword || hasDbAdmin) {
+    res.status(403).json({ error: 'Admin account is already configured.' });
+    return;
+  }
+
+  const nameCheck = validateFullName(req.body?.fullName);
+  const emailCheck = validateEmail(req.body?.email);
+  const passwordCheck = validatePassword(req.body?.password);
+  const confirmCheck = validatePasswordConfirmation(
+    String(req.body?.password ?? ''),
+    String(req.body?.confirmPassword ?? ''),
+  );
+
+  const fieldErrors: Record<string, string> = {};
+  if (!nameCheck.valid) fieldErrors.fullName = nameCheck.error!;
+  if (!emailCheck.valid) fieldErrors.email = emailCheck.error!;
+  if (!passwordCheck.valid) fieldErrors.password = passwordCheck.error!;
+  if (!confirmCheck.valid) fieldErrors.confirmPassword = confirmCheck.error!;
+
+  if (Object.keys(fieldErrors).length > 0) {
+    res.status(400).json({ error: Object.values(fieldErrors)[0], fieldErrors });
+    return;
+  }
+
+  const email = emailCheck.value!;
+  let user = store.users.find((u) => u.email === email);
+  if (user) {
+    user.fullName = nameCheck.value!;
+    user.passwordHash = hashPassword(passwordCheck.value!);
+    user.role = 'admin';
+  } else {
+    user = {
+      id: crypto.randomUUID(),
+      fullName: nameCheck.value!,
+      email,
+      role: 'admin',
+      passwordHash: hashPassword(passwordCheck.value!),
+      createdAt: new Date().toISOString(),
+      savedSchemeIds: [],
+      lastProfileQuery: '',
+    };
+    store.users.push(user);
+  }
+
+  issueSession(user, req, res);
+  res.status(201).json({ ok: true, user: publicUser(user) });
+});
+
+// Admin login supporting ADMIN_PASSWORD env override or database admin account
+app.post('/api/admin/login', (req: Request, res: Response) => {
+  const emailCheck = validateEmail(req.body?.email);
+  const password = String(req.body?.password ?? '');
+
+  if (!password) {
+    res.status(400).json({ error: 'Please enter the admin password.' });
+    return;
+  }
+
+  const envPassword = getEnvAdminPassword();
+  const envEmail = getEnvAdminEmail();
+
+  if (envPassword && safeEqualStrings(password, envPassword)) {
+    const targetEmail = emailCheck.valid ? emailCheck.value! : envEmail;
+    let adminUser = store.users.find((u) => u.email === targetEmail);
+    if (!adminUser) {
+      adminUser = {
+        id: crypto.randomUUID(),
+        fullName: 'Administrator',
+        email: targetEmail,
+        role: 'admin',
+        passwordHash: hashPassword(envPassword),
+        createdAt: new Date().toISOString(),
+        savedSchemeIds: [],
+        lastProfileQuery: '',
+      };
+      store.users.push(adminUser);
+    } else if (adminUser.role !== 'admin') {
+      adminUser.role = 'admin';
+    }
+    issueSession(adminUser, req, res);
+    res.json({ ok: true, user: publicUser(adminUser) });
+    return;
+  }
+
+  if (!emailCheck.valid) {
+    res.status(400).json({ error: emailCheck.error });
+    return;
+  }
+
+  const user = store.users.find((u) => u.email === emailCheck.value!);
+  if (!user || user.role !== 'admin' || !verifyPassword(password, user.passwordHash)) {
+    res.status(401).json({ error: 'Invalid admin credentials.' });
+    return;
+  }
+
+  issueSession(user, req, res);
+  res.json({ ok: true, user: publicUser(user) });
+});
+
+app.get('/api/admin/overview', requireAdmin, (_req: AuthedRequest, res: Response) => {
+  const totalFeedback = store.feedback.length;
+  const openFeedback = store.feedback.filter((f) => f.status !== 'resolved').length;
+  const avgRating =
+    totalFeedback > 0
+      ? Number(
+          (
+            store.feedback.reduce((sum, item) => sum + item.rating, 0) / totalFeedback
+          ).toFixed(1),
+        )
+      : 0;
+
+  res.json({
+    stats: {
+      totalUsers: store.users.length,
+      totalSchemes: store.schemes.length,
+      totalFeedback,
+      openFeedback,
+      avgRating,
+    },
+    users: store.users.map((u) => ({
+      id: u.id,
+      fullName: u.fullName,
+      email: u.email,
+      role: u.role,
+      createdAt: u.createdAt,
+      savedCount: u.savedSchemeIds.length,
+    })),
+    feedback: store.feedback,
+    schemes: store.schemes,
+  });
+});
+
+app.patch('/api/admin/feedback/:id', requireAdmin, (req: AuthedRequest, res: Response) => {
+  const id = String(req.params.id ?? '');
+  const entry = store.feedback.find((f) => f.id === id);
+  if (!entry) {
+    res.status(404).json({ error: 'Feedback entry not found.' });
+    return;
+  }
+
+  if (req.body?.status !== undefined) {
+    const nextStatus = String(req.body.status);
+    if (!(FEEDBACK_STATUSES as readonly string[]).includes(nextStatus)) {
+      res.status(400).json({ error: 'Invalid feedback status.' });
+      return;
+    }
+    entry.status = nextStatus as FeedbackStatus;
+  }
+
+  if (req.body?.adminNote !== undefined) {
+    entry.adminNote = sanitizeText(req.body.adminNote, 500);
+  }
+
+  entry.updatedAt = new Date().toISOString();
+  persistStore(store);
+
+  res.json({ ok: true, feedback: entry });
+});
+
+app.delete('/api/admin/feedback/:id', requireAdmin, (req: AuthedRequest, res: Response) => {
+  const id = String(req.params.id ?? '');
+  const before = store.feedback.length;
+  store.feedback = store.feedback.filter((f) => f.id !== id);
+  if (store.feedback.length === before) {
+    res.status(404).json({ error: 'Feedback entry not found.' });
+    return;
+  }
+  persistStore(store);
+  res.json({ ok: true });
+});
+
+app.patch('/api/admin/users/:id/role', requireAdmin, (req: AuthedRequest, res: Response) => {
+  const id = String(req.params.id ?? '');
+  const nextRole = String(req.body?.role ?? '');
+  if (nextRole !== 'user' && nextRole !== 'admin') {
+    res.status(400).json({ error: 'Invalid role value.' });
+    return;
+  }
+
+  const target = store.users.find((u) => u.id === id);
+  if (!target) {
+    res.status(404).json({ error: 'User not found.' });
+    return;
+  }
+
+  if (target.role === 'admin' && nextRole === 'user') {
+    const adminCount = store.users.filter((u) => u.role === 'admin').length;
+    if (adminCount <= 1) {
+      res.status(400).json({ error: 'At least one admin account must remain.' });
+      return;
+    }
+  }
+
+  target.role = nextRole;
+  persistStore(store);
+  res.json({ ok: true, user: publicUser(target) });
+});
+
+app.post('/api/admin/schemes', requireAdmin, (req: AuthedRequest, res: Response) => {
+  const name = sanitizeText(req.body?.name, 160);
+  const ministry = sanitizeText(req.body?.ministry, 140);
+  const category = sanitizeText(req.body?.category, 40);
+  const level = req.body?.level === 'State' ? 'State' : 'Central';
+  const award = sanitizeText(req.body?.award, 120);
+  const summary = sanitizeText(req.body?.summary, 500);
+  const link = sanitizeText(req.body?.link, 300);
+
+  const fieldErrors: Record<string, string> = {};
+  if (name.length < 3) fieldErrors.name = 'Scheme name must be at least 3 characters.';
+  if (ministry.length < 3) fieldErrors.ministry = 'Ministry or department name is required.';
+  if (!VALID_SCHEME_CATEGORIES.has(category)) fieldErrors.category = 'Choose a valid category.';
+  if (award.length < 2) fieldErrors.award = 'Benefit / award summary is required.';
+  if (summary.length < 10) fieldErrors.summary = 'Summary must be at least 10 characters.';
+  if (!isSafeHttpUrl(link)) {
+    fieldErrors.link = 'Official portal URL must start with https:// or http://.';
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    res.status(400).json({ error: Object.values(fieldErrors)[0], fieldErrors });
+    return;
+  }
+
+  const slugBase = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 48);
+  const id = `${slugBase || 'scheme'}-${crypto.randomBytes(2).toString('hex')}`;
+
+  const rawMaxIncome = req.body?.max_income;
+  const eligibility: Scheme['eligibility'] = {};
+  if (rawMaxIncome !== '' && rawMaxIncome !== undefined && rawMaxIncome !== null) {
+    const incCheck = validateIncome(rawMaxIncome);
+    if (!incCheck.valid) {
+      res.status(400).json({ error: incCheck.error, fieldErrors: { max_income: incCheck.error! } });
+      return;
+    }
+    eligibility.max_income = incCheck.value;
+  }
+  const rawMinAge = req.body?.min_age;
+  if (rawMinAge !== '' && rawMinAge !== undefined && rawMinAge !== null) {
+    const ageCheck = validateAge(rawMinAge);
+    if (!ageCheck.valid) {
+      res.status(400).json({ error: ageCheck.error, fieldErrors: { min_age: ageCheck.error! } });
+      return;
+    }
+    eligibility.min_age = ageCheck.value;
+  }
+
+  const documents = Array.isArray(req.body?.documents)
+    ? req.body.documents.map((d: unknown) => sanitizeText(d, 160)).filter(Boolean)
+    : ['Aadhaar card', 'Bank account details'];
+  const steps = Array.isArray(req.body?.steps)
+    ? req.body.steps.map((s: unknown) => sanitizeText(s, 240)).filter(Boolean)
+    : ['Visit the official portal and review detailed eligibility guidelines before applying.'];
+
+  const newScheme: Scheme = {
+    id,
+    name,
+    ministry,
+    category: category as SchemeCategory,
+    level,
+    award,
+    summary,
+    link,
+    documents,
+    steps,
+    eligibility,
+  };
+
+  store.schemes.unshift(newScheme);
+  persistStore(store);
+
+  res.status(201).json({ ok: true, scheme: newScheme });
+});
+
+app.delete('/api/admin/schemes/:id', requireAdmin, (req: AuthedRequest, res: Response) => {
+  const id = String(req.params.id ?? '');
+  const before = store.schemes.length;
+  store.schemes = store.schemes.filter((s) => s.id !== id);
+  if (store.schemes.length === before) {
+    res.status(404).json({ error: 'Scheme not found.' });
+    return;
+  }
+  for (const user of store.users) {
+    user.savedSchemeIds = user.savedSchemeIds.filter((sid) => sid !== id);
+  }
+  persistStore(store);
+  res.json({ ok: true });
 });
 
 async function startServer() {

@@ -1,0 +1,269 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmail(val) {
+      return val is string && val.size() >= 3 && val.size() <= 254 && val.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$');
+    }
+
+    function isValidOptionalEmail(val) {
+      return val is string && (val == '' || isValidEmail(val));
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email.lower() == 'renuziva7@gmail.com' ||
+        request.auth.token.email.lower() == 'lrenushree@gmail.com'
+      );
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidStringArray(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // Validation blueprint: UserProfile
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['id', 'fullName', 'email', 'savedSchemeIds', 'lastProfileQuery', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'fullName', 'email', 'savedSchemeIds', 'lastProfileQuery', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == userId
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100
+        && isValidEmail(data.email)
+        && isValidStringArray(data.savedSchemeIds, 100)
+        && data.lastProfileQuery is string && data.lastProfileQuery.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: AdminEntry
+    function isValidAdminEntry(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && data.uid is string && data.uid == uid
+        && isValidEmail(data.email)
+        && data.createdAt is timestamp;
+    }
+
+    // Validation blueprint: FeedbackEntry
+    function isValidFeedbackCategory(cat) {
+      return cat in ['General', 'Scheme Info', 'Bug Report', 'Feature Request'];
+    }
+
+    function isValidFeedbackStatus(st) {
+      return st in ['new', 'reviewed', 'resolved'];
+    }
+
+    function isValidFeedback(data) {
+      return data.keys().hasAll(['userId', 'name', 'email', 'category', 'rating', 'message', 'status', 'adminNote', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'name', 'email', 'category', 'rating', 'message', 'status', 'adminNote', 'createdAt', 'updatedAt'])
+        && (data.userId == null || (data.userId is string && data.userId.size() <= 128))
+        && data.name is string && data.name.size() <= 120
+        && isValidOptionalEmail(data.email)
+        && isValidFeedbackCategory(data.category)
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.message is string && data.message.size() >= 10 && data.message.size() <= 1500
+        && isValidFeedbackStatus(data.status)
+        && data.adminNote is string && data.adminNote.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: SchemeEntry
+    function isValidSchemeCategory(cat) {
+      return cat in [
+        'Education', 'Agriculture', 'Business', 'Housing', 'Health',
+        'Skill', 'Welfare', 'Pension', 'Insurance', 'Savings', 'Maternity', 'Banking'
+      ];
+    }
+
+    function isValidScheme(data, schemeId) {
+      return data.keys().hasAll([
+          'id', 'name', 'ministry', 'category', 'level', 'award',
+          'summary', 'link', 'documents', 'steps', 'eligibility',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'ministry', 'category', 'level', 'award',
+          'summary', 'link', 'documents', 'steps', 'eligibility',
+          'featured', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == schemeId
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 200
+        && data.ministry is string && data.ministry.size() >= 2 && data.ministry.size() <= 200
+        && isValidSchemeCategory(data.category)
+        && data.level in ['Central', 'State']
+        && data.award is string && data.award.size() >= 1 && data.award.size() <= 200
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 1000
+        && data.link is string && data.link.size() >= 8 && data.link.size() <= 500 && data.link.matches('^https?://.+')
+        && isValidStringArray(data.documents, 20)
+        && isValidStringArray(data.steps, 20)
+        && data.eligibility is map
+        && (!('featured' in data) || data.featured is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: CatalogConfig
+    function isValidCatalogConfig(data) {
+      return data.keys().hasAll(['hiddenSchemeIds', 'updatedAt'])
+        && data.keys().hasOnly(['hiddenSchemeIds', 'updatedAt'])
+        && isValidStringArray(data.hiddenSchemeIds, 100)
+        && data.updatedAt is timestamp;
+    }
+
+    // /users/{userId} — private PII isolated to owner or admin
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && isOwner(userId)
+        && incoming().email == request.auth.token.email.lower()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && (isOwner(userId) || isAdmin())
+        && incoming().id == existing().id
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'savedSchemeIds', 'lastProfileQuery', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // /admins/{uid} — RBAC registry managed only by existing admins or verified bootstrap emails
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(uid)
+        && isValidAdminEntry(incoming(), uid)
+        && incoming().createdAt == request.time
+        && isAdmin();
+
+      allow delete: if isSignedIn()
+        && isValidId(uid)
+        && isAdmin();
+    }
+
+    // /feedback/{feedbackId} — public create (guest or signed-in), admin-only read/manage/import
+    match /feedback/{feedbackId} {
+      allow get: if isAdmin() && isValidId(feedbackId);
+      allow list: if isAdmin();
+
+      allow create: if isValidId(feedbackId)
+        && isValidFeedback(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (
+            incoming().status == 'new'
+            && incoming().adminNote == ''
+            && (
+              (!isSignedIn() && incoming().userId == null) ||
+              (isSignedIn() && incoming().userId == request.auth.uid)
+            )
+          ) ||
+          isAdmin()
+        );
+
+      allow update: if isSignedIn()
+        && isValidId(feedbackId)
+        && isValidFeedback(incoming())
+        && isAdmin()
+        && incoming().userId == existing().userId
+        && incoming().name == existing().name
+        && incoming().email == existing().email
+        && incoming().category == existing().category
+        && incoming().rating == existing().rating
+        && incoming().message == existing().message
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(feedbackId);
+    }
+
+    // /schemes/{schemeId} — public read catalog, admin write
+    match /schemes/{schemeId} {
+      allow get: if isValidId(schemeId);
+      allow list: if true;
+
+      allow create: if isSignedIn()
+        && isValidId(schemeId)
+        && isValidScheme(incoming(), schemeId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && isValidId(schemeId)
+        && isValidScheme(incoming(), schemeId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'ministry', 'category', 'level', 'award',
+          'summary', 'link', 'documents', 'steps', 'eligibility',
+          'featured', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isSignedIn() && isValidId(schemeId) && isAdmin();
+    }
+
+    // /app_config/{configId} — singleton catalog config for hidden default schemes
+    match /app_config/{configId} {
+      allow get: if isValidId(configId) && configId == 'catalog';
+      allow create, update: if isSignedIn()
+        && isValidId(configId)
+        && configId == 'catalog'
+        && isValidCatalogConfig(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow delete: if isSignedIn() && isValidId(configId) && configId == 'catalog' && isAdmin();
+    }
+  }
+}

@@ -21,6 +21,7 @@ export function Layout({ currentPath, user, onLogout, onNavigate, children }: La
     { label: t('navHome'), path: '/' },
     { label: t('navCheck'), path: '/check' },
     { label: t('navBrowse'), path: '/schemes' },
+    { label: t('navFeedback'), path: '/feedback' },
     { label: t('navHowItWorks'), path: '/how-it-works' },
   ] as const;
 
@@ -150,6 +151,19 @@ export function Layout({ currentPath, user, onLogout, onNavigate, children }: La
                       >
                         {t('navMyResults')}
                       </button>
+                      {user.role === 'admin' && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            onNavigate('/admin');
+                          }}
+                          className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#047857] hover:bg-[#ECFDF5] cursor-pointer"
+                        >
+                          {t('navAdmin')}
+                        </button>
+                      )}
                       <button
                         type="button"
                         role="menuitem"
@@ -223,6 +237,18 @@ export function Layout({ currentPath, user, onLogout, onNavigate, children }: La
                     <p className="text-xs font-semibold text-[#0F172A] truncate">{user.fullName}</p>
                     <p className="text-[11px] text-[#64748B] truncate">{user.email}</p>
                   </div>
+                  {user.role === 'admin' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileOpen(false);
+                        onNavigate('/admin');
+                      }}
+                      className="flex w-full items-center rounded-lg px-3 py-2.5 text-sm font-semibold text-[#047857] hover:bg-[#ECFDF5] cursor-pointer"
+                    >
+                      {t('navAdmin')}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -282,6 +308,16 @@ export function Layout({ currentPath, user, onLogout, onNavigate, children }: La
                     {link.label}
                   </a>
                 ))}
+                <a
+                  href="#/admin"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate('/admin');
+                  }}
+                  className="hover:text-[#0F172A] transition-colors whitespace-nowrap"
+                >
+                  {t('navAdmin')}
+                </a>
               </div>
 
               <div className="flex items-center gap-2 text-xs text-[#64748B]">

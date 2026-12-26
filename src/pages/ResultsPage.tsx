@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, Check, Copy, Edit3 } from 'lucide-react';
 import { SCHEMES } from '../data/schemes';
+import type { Scheme } from '../types/scheme';
 import { useI18n } from '../lib/i18n';
 import { evaluateScheme, queryToProfile } from '../lib/matcher';
 import { SchemeCard } from '../components/SchemeCard';
 
 interface ResultsPageProps {
+  schemes?: Scheme[];
   query: string;
   savedIds: string[];
   onToggleSave: (id: string) => void;
@@ -15,6 +17,7 @@ interface ResultsPageProps {
 type SortOption = 'best' | 'category' | 'name';
 
 export function ResultsPage({
+  schemes = SCHEMES,
   query,
   savedIds,
   onToggleSave,
@@ -30,14 +33,14 @@ export function ResultsPage({
   const evaluated = useMemo(() => {
     if (!profile) return { matched: [], ineligible: [] };
 
-    const matched: typeof SCHEMES = [];
+    const matched: Scheme[] = [];
     const ineligible: Array<{
-      scheme: (typeof SCHEMES)[number];
+      scheme: Scheme;
       reasons: string[];
       gapCount: number;
     }> = [];
 
-    for (const scheme of SCHEMES) {
+    for (const scheme of schemes) {
       const res = evaluateScheme(scheme, profile);
       if (res.matched) {
         matched.push(scheme);
@@ -47,7 +50,7 @@ export function ResultsPage({
     }
 
     return { matched, ineligible };
-  }, [profile]);
+  }, [schemes, profile]);
 
   const availableCategories = useMemo(() => {
     const cats = new Set<string>(evaluated.matched.map((s) => s.category));
@@ -115,7 +118,7 @@ export function ResultsPage({
           <p className="mt-2 text-sm sm:text-base text-[#475569] tabular-nums">
             {t('resultsCountSummary', {
               eligible: evaluated.matched.length,
-              total: SCHEMES.length,
+              total: schemes.length,
             })}
           </p>
         </div>
@@ -194,6 +197,37 @@ export function ResultsPage({
             {tOption(profile.state)}
           </dd>
         </div>
+        {(profile.studentName ||
+          (profile.domicileState && profile.domicileState !== profile.state) ||
+          profile.course ||
+          profile.yearOfStudy ||
+          profile.institutionType ||
+          profile.marksPercent != null ||
+          profile.cgpa != null) && (
+          <div className="col-span-2 sm:col-span-4 lg:col-span-7 pt-3 border-t border-[#EFF3F1]">
+            <dt className="text-xs text-[#64748B]">Academic profile details</dt>
+            <dd className="mt-0.5 font-medium text-[#0F172A] tabular-nums">
+              {[
+                profile.studentName ? `Applicant: ${profile.studentName}` : '',
+                profile.domicileState && profile.domicileState !== profile.state
+                  ? `Domicile: ${tOption(profile.domicileState)}`
+                  : '',
+                profile.course,
+                profile.yearOfStudy,
+                profile.institutionType,
+                profile.scoreScale === 'cgpa' && profile.cgpa != null
+                  ? `${profile.cgpa} CGPA (≈${Math.min(100, Number((profile.cgpa * 9.5).toFixed(2)))}%)`
+                  : profile.marksPercent != null
+                    ? `${profile.marksPercent}% marks`
+                    : profile.cgpa != null
+                      ? `${profile.cgpa} CGPA (≈${Math.min(100, Number((profile.cgpa * 9.5).toFixed(2)))}%)`
+                      : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </dd>
+          </div>
+        )}
       </dl>
 
       {/* Matched section */}

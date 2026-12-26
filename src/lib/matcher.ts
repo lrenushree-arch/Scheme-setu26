@@ -1,3 +1,4 @@
+import { SCHEME_COURSE_YEAR_RULES } from '../data/educationInfo.ts';
 import { EDUCATION_RANK } from '../data/schemes.ts';
 import type { CriterionCheck, MatchEvaluation, Scheme, UserProfile } from '../types/scheme.ts';
 
@@ -7,10 +8,15 @@ export function evaluateScheme(scheme: Scheme, profile: UserProfile): MatchEvalu
   const checks: CriterionCheck[] = [];
 
   if (elig.states && elig.states.length > 0) {
+    const residenceState = profile.state;
+    const domicileState = profile.domicileState;
     const passed =
-      !profile.state ||
-      profile.state === 'All states' ||
-      elig.states.includes(profile.state);
+      (!residenceState ||
+        residenceState === 'All states' ||
+        elig.states.includes(residenceState)) ||
+      (Boolean(domicileState) &&
+        domicileState !== 'All states' &&
+        elig.states.includes(domicileState!));
     checks.push({
       label: 'State / UT',
       requirement: elig.states.join(', '),
@@ -119,6 +125,124 @@ export function evaluateScheme(scheme: Scheme, profile: UserProfile): MatchEvalu
     }
   }
 
+  const courseYearRule = SCHEME_COURSE_YEAR_RULES[scheme.id];
+  if (courseYearRule) {
+    if (profile.course) {
+      const excluded =
+        (courseYearRule.excludedCourses?.includes(profile.course) ?? false) ||
+        (Boolean(courseYearRule.allowedCourses) &&
+          !courseYearRule.allowedCourses!.includes(profile.course));
+      if (courseYearRule.allowedCourses || courseYearRule.excludedCourses) {
+        const reqText =
+          courseYearRule.courseLabel ||
+          courseYearRule.allowedCourses?.join(' / ') ||
+          'Eligible recognized course';
+        checks.push({
+          label: 'Course / stream',
+          requirement: reqText,
+          passed: !excluded,
+        });
+        if (excluded) {
+          reasons.push(`Course requirement: ${reqText}`);
+        }
+      }
+    }
+
+    if (profile.yearOfStudy) {
+      if (courseYearRule.requiresCompleted) {
+        const passed = profile.yearOfStudy === 'Completed / Graduated';
+        const reqText = courseYearRule.yearLabel || 'Completed / Graduated degree or diploma';
+        checks.push({
+          label: 'Year of study',
+          requirement: reqText,
+          passed,
+        });
+        if (!passed) {
+          reasons.push(reqText);
+        }
+      } else if (courseYearRule.freshEntryYears && courseYearRule.freshEntryYears.length > 0) {
+        const isGraduated = profile.yearOfStudy === 'Completed / Graduated';
+        const isFreshYear = courseYearRule.freshEntryYears.includes(profile.yearOfStudy);
+        const reqText =
+          courseYearRule.yearLabel ||
+          `Fresh application: ${courseYearRule.freshEntryYears.join(' or ')}`;
+        checks.push({
+          label: 'Year of study',
+          requirement: reqText,
+          passed: isFreshYear,
+        });
+        if (isGraduated) {
+          reasons.push('Requires active student enrolment (not graduated)');
+        } else if (!isFreshYear) {
+          reasons.push(
+            `Fresh entry only in ${courseYearRule.freshEntryYears.join(' / ')} (existing holders may renew)`,
+          );
+        }
+      } else if (
+        courseYearRule.excludedCourses?.includes('Completed / Graduated') &&
+        profile.yearOfStudy === 'Completed / Graduated'
+      ) {
+        checks.push({
+          label: 'Year of study',
+          requirement: 'Currently enrolled student (not yet graduated)',
+          passed: false,
+        });
+        reasons.push('Requires active student enrolment');
+      }
+    }
+
+    if (profile.institutionType && courseYearRule.requiresPremierInstitution) {
+      const isPremier = profile.institutionType.startsWith('Premier');
+      checks.push({
+        label: 'Institution type',
+        requirement: 'Listed NIRF top-ranked Quality Higher Education Institution (verify on portal)',
+        passed: isPremier,
+      });
+      if (!isPremier) {
+        reasons.push('Confirm your college is on the 860+ QHEI list on pmvidyalaxmi.co.in');
+      }
+    }
+
+    const hasPercent =
+      profile.marksPercent != null &&
+      Number.isFinite(profile.marksPercent) &&
+      profile.marksPercent >= 0 &&
+      profile.marksPercent <= 100;
+    const hasCgpa =
+      profile.cgpa != null &&
+      Number.isFinite(profile.cgpa) &&
+      profile.cgpa >= 0 &&
+      profile.cgpa <= 10;
+    const useCgpa = profile.scoreScale === 'cgpa' ? hasCgpa : !hasPercent && hasCgpa;
+    const effectivePercent = useCgpa
+      ? Math.min(100, Number((profile.cgpa! * 9.5).toFixed(2)))
+      : hasPercent
+        ? profile.marksPercent!
+        : null;
+
+    if (effectivePercent != null && courseYearRule.minPercent != null) {
+      const isScSt = profile.category === 'SC' || profile.category === 'ST';
+      let threshold = courseYearRule.minPercent;
+      if (scheme.id === 'sbi-asha-scholarship' && isScSt) threshold = 67.5;
+      if (scheme.id === 'nsp-nmms' && isScSt) threshold = 50;
+      const passed = effectivePercent >= threshold;
+      const reqText =
+        courseYearRule.minPercentLabel || `Minimum ${threshold}% marks in qualifying exam`;
+      checks.push({
+        label: useCgpa ? 'Previous marks (CGPA)' : 'Previous marks (%)',
+        requirement: reqText,
+        passed,
+      });
+      if (!passed) {
+        reasons.push(
+          useCgpa
+            ? `Minimum ${threshold}% marks required (you entered ${profile.cgpa} CGPA ≈ ${effectivePercent}%)`
+            : `Minimum ${threshold}% marks required (you entered ${effectivePercent}%)`,
+        );
+      }
+    }
+  }
+
   return {
     matched: reasons.length === 0,
     reasons,
@@ -172,6 +296,14 @@ export function profileToQuery(profile: {
   occupation: string;
   state: string;
   special: string[];
+  course?: string;
+  yearOfStudy?: string;
+  institutionType?: string;
+  studentName?: string;
+  domicileState?: string;
+  marksPercent?: string;
+  cgpa?: string;
+  scoreScale?: 'percent' | 'cgpa';
 }): string {
   const params = new URLSearchParams();
   if (profile.age) params.set('age', profile.age);
@@ -182,6 +314,18 @@ export function profileToQuery(profile: {
   if (profile.occupation) params.set('occupation', profile.occupation);
   if (profile.state) params.set('state', profile.state);
   if (profile.special.length > 0) params.set('special', profile.special.join(','));
+  if (profile.course) params.set('course', profile.course);
+  if (profile.yearOfStudy) params.set('year', profile.yearOfStudy);
+  if (profile.institutionType) params.set('inst', profile.institutionType);
+  if (profile.studentName) params.set('name', profile.studentName);
+  if (profile.domicileState) params.set('domicile', profile.domicileState);
+  if (profile.scoreScale) params.set('scale', profile.scoreScale);
+  if (profile.marksPercent !== undefined && profile.marksPercent !== '') {
+    params.set('marks', profile.marksPercent);
+  }
+  if (profile.cgpa !== undefined && profile.cgpa !== '') {
+    params.set('cgpa', profile.cgpa);
+  }
   return params.toString();
 }
 
@@ -196,6 +340,11 @@ export function queryToProfile(queryString: string): UserProfile | null {
 
   const rawAge = params.get('age');
   const rawIncome = params.get('income');
+  const rawMarks = params.get('marks');
+  const rawCgpa = params.get('cgpa');
+  const rawScale = params.get('scale');
+  const parsedScale: 'percent' | 'cgpa' | undefined =
+    rawScale === 'cgpa' ? 'cgpa' : rawScale === 'percent' ? 'percent' : undefined;
 
   return {
     age: rawAge != null && rawAge !== '' ? Number(rawAge) : null,
@@ -209,5 +358,13 @@ export function queryToProfile(queryString: string): UserProfile | null {
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean),
+    course: params.get('course') || undefined,
+    yearOfStudy: params.get('year') || undefined,
+    institutionType: params.get('inst') || undefined,
+    studentName: params.get('name') || undefined,
+    domicileState: params.get('domicile') || undefined,
+    marksPercent: rawMarks != null && rawMarks !== '' ? Number(rawMarks) : null,
+    cgpa: rawCgpa != null && rawCgpa !== '' ? Number(rawCgpa) : null,
+    scoreScale: parsedScale ?? (rawCgpa != null && rawCgpa !== '' ? 'cgpa' : 'percent'),
   };
 }

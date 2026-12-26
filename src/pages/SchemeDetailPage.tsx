@@ -1,10 +1,13 @@
-import { ArrowLeft, ArrowUpRight, Bookmark, Check, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Bookmark, Check, GraduationCap, X } from 'lucide-react';
+import { EDUCATION_INFO_BY_SCHEME_ID } from '../data/educationInfo';
 import { SCHEMES } from '../data/schemes';
+import type { Scheme } from '../types/scheme';
 import { useI18n } from '../lib/i18n';
 import { evaluateScheme, listEligibilityRules, queryToProfile } from '../lib/matcher';
 import { SchemeCard } from '../components/SchemeCard';
 
 interface SchemeDetailPageProps {
+  schemes?: Scheme[];
   schemeId: string;
   lastProfileQuery: string;
   savedIds: string[];
@@ -13,6 +16,7 @@ interface SchemeDetailPageProps {
 }
 
 export function SchemeDetailPage({
+  schemes = SCHEMES,
   schemeId,
   lastProfileQuery,
   savedIds,
@@ -20,7 +24,7 @@ export function SchemeDetailPage({
   onNavigate,
 }: SchemeDetailPageProps) {
   const { t, tOption } = useI18n();
-  const scheme = SCHEMES.find((s) => s.id === schemeId);
+  const scheme = schemes.find((s) => s.id === schemeId);
 
   if (!scheme) {
     return (
@@ -45,8 +49,9 @@ export function SchemeDetailPage({
   const rules = listEligibilityRules(scheme);
   const profile = lastProfileQuery ? queryToProfile(lastProfileQuery) : null;
   const evaluation = profile ? evaluateScheme(scheme, profile) : null;
+  const educationInfo = scheme.educationInfo ?? EDUCATION_INFO_BY_SCHEME_ID[scheme.id];
 
-  const related = SCHEMES.filter(
+  const related = schemes.filter(
     (item) => item.id !== scheme.id && item.category === scheme.category,
   ).slice(0, 3);
 
@@ -186,6 +191,121 @@ export function SchemeDetailPage({
           )}
         </div>
       </section>
+
+      {/* Specific Education & Academic Details */}
+      {educationInfo && (
+        <section className="mt-10">
+          <div className="flex items-center gap-2 mb-4">
+            <GraduationCap className="h-5 w-5 text-[#047857]" aria-hidden="true" />
+            <h2 className="font-display text-xl font-bold text-[#0F172A]">
+              Education &amp; Academic Details
+            </h2>
+          </div>
+
+          <div className="rounded-xl border border-[#E2E8E4] bg-[#FFFFFF] divide-y divide-[#EFF3F1] text-sm">
+            <div className="grid sm:grid-cols-12 gap-2 px-5 py-3.5">
+              <dt className="sm:col-span-4 text-xs font-semibold text-[#64748B]">
+                Course levels covered
+              </dt>
+              <dd className="sm:col-span-8 text-[#0F172A]">
+                <ul className="space-y-1">
+                  {educationInfo.courseLevels.map((lvl) => (
+                    <li key={lvl}>{lvl}</li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+
+            <div className="grid sm:grid-cols-12 gap-2 px-5 py-3.5">
+              <dt className="sm:col-span-4 text-xs font-semibold text-[#64748B]">
+                Eligible streams / fields
+              </dt>
+              <dd className="sm:col-span-8 text-[#334155]">
+                <ul className="space-y-1">
+                  {educationInfo.eligibleStreams.map((stream) => (
+                    <li key={stream}>{stream}</li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+
+            <div className="grid sm:grid-cols-12 gap-2 px-5 py-3.5">
+              <dt className="sm:col-span-4 text-xs font-semibold text-[#64748B]">
+                Minimum marks / cutoff
+              </dt>
+              <dd className="sm:col-span-8 font-medium text-[#0F172A]">
+                {educationInfo.minAcademicScore}
+              </dd>
+            </div>
+
+            {educationInfo.attendanceRequirement && (
+              <div className="grid sm:grid-cols-12 gap-2 px-5 py-3.5">
+                <dt className="sm:col-span-4 text-xs font-semibold text-[#64748B]">
+                  Attendance requirement
+                </dt>
+                <dd className="sm:col-span-8 text-[#334155]">
+                  {educationInfo.attendanceRequirement}
+                </dd>
+              </div>
+            )}
+
+            <div className="grid sm:grid-cols-12 gap-2 px-5 py-3.5">
+              <dt className="sm:col-span-4 text-xs font-semibold text-[#64748B]">
+                Recognized institutions
+              </dt>
+              <dd className="sm:col-span-8 text-[#334155]">
+                {educationInfo.institutionType}
+              </dd>
+            </div>
+
+            <div className="grid sm:grid-cols-12 gap-2 px-5 py-3.5">
+              <dt className="sm:col-span-4 text-xs font-semibold text-[#64748B]">
+                Benefit breakdown
+              </dt>
+              <dd className="sm:col-span-8 text-[#334155]">
+                <ul className="space-y-1.5">
+                  {educationInfo.benefitBreakdown.map((item) => (
+                    <li key={item} className="flex items-start gap-2">
+                      <span
+                        className="mt-2 h-1.5 w-1.5 rounded-full bg-[#047857] shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+
+            <div className="grid sm:grid-cols-12 gap-2 px-5 py-3.5">
+              <dt className="sm:col-span-4 text-xs font-semibold text-[#64748B]">
+                Renewal &amp; duration
+              </dt>
+              <dd className="sm:col-span-8 text-[#334155]">
+                {educationInfo.renewalRules}
+              </dd>
+            </div>
+
+            <div className="grid sm:grid-cols-12 gap-2 px-5 py-3.5">
+              <dt className="sm:col-span-4 text-xs font-semibold text-[#64748B]">
+                Typical application window
+              </dt>
+              <dd className="sm:col-span-8 text-[#334155]">
+                {educationInfo.typicalWindow}
+              </dd>
+            </div>
+
+            <div className="grid sm:grid-cols-12 gap-2 px-5 py-3.5">
+              <dt className="sm:col-span-4 text-xs font-semibold text-[#64748B]">
+                Official application portal
+              </dt>
+              <dd className="sm:col-span-8 font-medium text-[#047857]">
+                {educationInfo.applicationPortal}
+              </dd>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Documents & application steps */}
       <div className="mt-10 grid md:grid-cols-2 gap-8 pt-8 border-t border-[#E2E8E4]">

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
 import {
   fetchCurrentUser,
@@ -6,6 +8,16 @@ import {
   toggleSavedSchemeApi,
   type AuthUser,
 } from './lib/api';
+import { auth } from './lib/firebase';
+import {
+  ensureCloudUserProfile,
+  fetchCloudSchemes,
+  logoutCloud,
+  saveCloudLastProfileQuery,
+  toggleCloudSavedScheme,
+} from './lib/cloudStore';
+import { SCHEMES as DEFAULT_SCHEMES } from './data/schemes';
+import type { Scheme } from './types/scheme';
 import { useRouter } from './lib/router';
 import { useI18n } from './lib/i18n';
 import { HomePage } from './pages/HomePage';
@@ -16,6 +28,8 @@ import { SchemeDetailPage } from './pages/SchemeDetailPage';
 import { HowItWorksPage } from './pages/HowItWorksPage';
 import { LoginPage } from './pages/LoginPage';
 import { SignupPage } from './pages/SignupPage';
+import { FeedbackPage } from './pages/FeedbackPage';
+import { AdminPage } from './pages/AdminPage';
 
 const PROTECTED_PATHS = new Set(['/check', '/results']);
 
@@ -24,24 +38,58 @@ export default function App() {
   const { t } = useI18n();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [schemes, setSchemes] = useState<Scheme[]>(DEFAULT_SCHEMES);
+
+  const refreshSchemes = useCallback(async () => {
+    try {
+      const live = await fetchCloudSchemes();
+      if (Array.isArray(live) && live.length > 0) {
+        setSchemes(live);
+      }
+    } catch {
+      // Keep current schemes list if request fails transiently
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshSchemes();
+  }, [refreshSchemes]);
 
   useEffect(() => {
     let active = true;
-    fetchCurrentUser()
-      .then((current) => {
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (!active) return;
+      if (!fbUser) {
+        try {
+          const expressUser = await fetchCurrentUser();
+          if (active && !auth.currentUser) {
+            setUser(expressUser);
+            setAuthReady(true);
+          }
+        } catch {
+          if (active && !auth.currentUser) {
+            setUser(null);
+            setAuthReady(true);
+          }
+        }
+        return;
+      }
+      try {
+        const profile = await ensureCloudUserProfile(fbUser);
         if (active) {
-          setUser(current);
+          setUser(profile);
           setAuthReady(true);
         }
-      })
-      .catch(() => {
+      } catch (err) {
+        console.warn('Could not load cloud profile:', err);
         if (active) {
-          setUser(null);
           setAuthReady(true);
         }
-      });
+      }
+    });
     return () => {
       active = false;
+      unsubscribe();
     };
   }, []);
 
@@ -70,11 +118,7 @@ export default function App() {
   );
 
   const handleLogout = useCallback(async () => {
-    try {
-      await logoutAccount();
-    } catch {
-      // Clear local session state even if request fails
-    }
+    await Promise.allSettled([logoutCloud(), logoutAccount()]);
     setUser(null);
     navigate('/');
   }, [navigate]);
@@ -87,7 +131,9 @@ export default function App() {
         return;
       }
       try {
-        const updatedIds = await toggleSavedSchemeApi(id);
+        const updatedIds = auth.currentUser
+          ? await toggleCloudSavedScheme(user.id, user.savedSchemeIds, id)
+          : await toggleSavedSchemeApi(id);
         setUser((prev) => (prev ? { ...prev, savedSchemeIds: updatedIds } : prev));
       } catch {
         // Ignore transient failure
@@ -98,7 +144,13 @@ export default function App() {
 
   const handleCompleteCheck = useCallback(
     (nextQuery: string) => {
-      setUser((prev) => (prev ? { ...prev, lastProfileQuery: nextQuery } : prev));
+      setUser((prev) => {
+        if (!prev) return prev;
+        if (auth.currentUser) {
+          void saveCloudLastProfileQuery(prev.id, nextQuery).catch(() => {});
+        }
+        return { ...prev, lastProfileQuery: nextQuery };
+      });
       navigate(`/results?${nextQuery}`);
     },
     [navigate],
@@ -110,6 +162,7 @@ export default function App() {
 
   let content = (
     <HomePage
+      schemes={schemes}
       savedIds={savedIds}
       onToggleSave={handleToggleSave}
       onNavigate={navigate}
@@ -155,6 +208,7 @@ export default function App() {
     const activeQuery = query || lastProfileQuery;
     content = user ? (
       <ResultsPage
+        schemes={schemes}
         query={activeQuery}
         savedIds={savedIds}
         onToggleSave={handleToggleSave}
@@ -170,6 +224,7 @@ export default function App() {
   } else if (path === '/schemes') {
     content = (
       <BrowsePage
+        schemes={schemes}
         query={query}
         savedIds={savedIds}
         onToggleSave={handleToggleSave}
@@ -179,6 +234,7 @@ export default function App() {
   } else if (schemeDetailMatch) {
     content = (
       <SchemeDetailPage
+        schemes={schemes}
         schemeId={decodeURIComponent(schemeDetailMatch[1])}
         lastProfileQuery={lastProfileQuery}
         savedIds={savedIds}
@@ -188,16 +244,31 @@ export default function App() {
     );
   } else if (path === '/how-it-works') {
     content = <HowItWorksPage onNavigate={navigate} />;
+  } else if (path === '/feedback') {
+    content = <FeedbackPage user={user} onNavigate={navigate} />;
+  } else if (path === '/admin') {
+    content = (
+      <AdminPage
+        currentUser={user}
+        onAuthenticated={(adminUser) => setUser(adminUser)}
+        onSchemesChanged={() => {
+          void refreshSchemes();
+        }}
+        onNavigate={navigate}
+      />
+    );
   }
 
   return (
-    <Layout
-      currentPath={path}
-      user={user}
-      onLogout={handleLogout}
-      onNavigate={navigate}
-    >
-      {content}
-    </Layout>
+    <ErrorBoundary>
+      <Layout
+        currentPath={path}
+        user={user}
+        onLogout={handleLogout}
+        onNavigate={navigate}
+      >
+        {content}
+      </Layout>
+    </ErrorBoundary>
   );
 }

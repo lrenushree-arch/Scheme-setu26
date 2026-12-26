@@ -98,6 +98,18 @@ export interface SchemeEligibility {
   states?: string[]; // omit for pan-India schemes
 }
 
+export interface SchemeEducationInfo {
+  courseLevels: string[];
+  eligibleStreams: string[];
+  minAcademicScore: string;
+  attendanceRequirement?: string;
+  institutionType: string;
+  applicationPortal: string;
+  renewalRules: string;
+  typicalWindow: string;
+  benefitBreakdown: string[];
+}
+
 export interface Scheme {
   id: string;
   name: string;
@@ -111,7 +123,39 @@ export interface Scheme {
   documents: string[];
   steps: string[];
   eligibility: SchemeEligibility;
+  educationInfo?: SchemeEducationInfo;
 }
+
+export const COURSE_OPTIONS = [
+  'Engineering / B.E. / B.Tech',
+  'Medical / MBBS / BDS / Nursing',
+  'Pharmacy / B.Pharm.',
+  'Architecture / B.Arch.',
+  'Basic & Natural Science (B.Sc. / M.Sc.)',
+  'Diploma / Polytechnic',
+  'ITI / Vocational',
+  'Commerce / Management (B.Com. / BBA / MBA)',
+  'Arts / Humanities (B.A. / M.A.)',
+  'Law (LLB)',
+  'School (Class 8–12)',
+  'Other',
+] as const;
+
+export const YEAR_OF_STUDY_OPTIONS = [
+  '1st year',
+  '2nd year (regular)',
+  '2nd year (lateral entry)',
+  '3rd year',
+  '4th year / Final year',
+  '5th year (integrated)',
+  'Completed / Graduated',
+] as const;
+
+export const INSTITUTION_TYPES = [
+  'Government / Govt.-Aided',
+  'Private (AICTE / UGC recognized)',
+  'Premier / NIRF Top-Ranked (IIT/NIT/IIM/AIIMS)',
+] as const;
 
 export interface UserProfile {
   age: number | null;
@@ -122,6 +166,14 @@ export interface UserProfile {
   occupation: string;
   state: string;
   special: string[];
+  course?: string;
+  yearOfStudy?: string;
+  institutionType?: string;
+  studentName?: string;
+  domicileState?: string;
+  marksPercent?: number | null;
+  cgpa?: number | null;
+  scoreScale?: 'percent' | 'cgpa';
 }
 
 export interface CriterionCheck {
